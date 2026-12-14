@@ -17,8 +17,51 @@ const mime = {
   '.bin': 'application/octet-stream',
 };
 
-export function createAppServer() {
+const apiRoutes = [
+  ['POST', /^\/api\/v1\/(?:fortune-draw-sessions|fortune-readings)$/],
+  ['PUT', /^\/api\/v1\/fortune-draw-sessions\/[0-9a-f-]{36}\/selection$/i],
+];
+
+async function forwardFortuneRequest(request, response, apiOrigin) {
+  const signal = AbortSignal.timeout(20_000);
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of request) {
+      size += chunk.length;
+      if (size > 16_384) {
+        response.writeHead(413).end();
+        return;
+      }
+      chunks.push(chunk);
+    }
+    const upstream = await fetch(new URL(request.url, apiOrigin), {
+      method: request.method, signal, redirect: 'error',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, application/problem+json' },
+      body: Buffer.concat(chunks),
+    });
+    const body = Buffer.from(await upstream.arrayBuffer());
+    response.writeHead(upstream.status, {
+      'Content-Type': upstream.headers.get('content-type') ?? mime['.json'],
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    }).end(body);
+  } catch {
+    response.writeHead(502, { 'Content-Type': mime['.json'], 'Cache-Control': 'no-store' })
+      .end(JSON.stringify({ code: 'FORTUNE_API_UNAVAILABLE' }));
+  }
+}
+
+export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080') {
   return createServer(async (request, response) => {
+    if (apiRoutes.some(([method, pattern]) => request.method === method && pattern.test(request.url ?? ''))) {
+      if (request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
+        response.writeHead(415).end();
+        return;
+      }
+      await forwardFortuneRequest(request, response, apiOrigin);
+      return;
+    }
     const path = request.url?.split('?')[0];
     const file = path === '/' ? 'index.html' : path?.slice(1) ?? '';
     const isPublic = /^(?:index\.html|styles\.css|src\/[a-z-]+\.mjs|assets\/(?:cards\.json|ephemeris\.bin|reading-font-licenses\.txt|[\w-]+\.(?:webp|woff2)|art\/[A-Z0-9]+\.webp))$/.test(file);

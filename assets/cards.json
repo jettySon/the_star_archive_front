@@ -1,1142 +1,314 @@
 [
   {
     "id": "MA00",
-    "name_en": "The Fool",
-    "name_ko": "바보",
-    "number": "0",
-    "meaning": "첫걸음과 가능성",
-    "celestial": "승인 원본의 큰 달과 오른쪽 작은 궤도 천체",
-    "symbols": [
-      "흰 꽃",
-      "작은 보따리",
-      "절벽",
-      "개"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "바보"
   },
   {
     "id": "MA01",
-    "name_en": "The Magician",
-    "name_ko": "마법사",
-    "number": "I",
-    "meaning": "의지와 실현",
-    "celestial": "수성의 작은 궤도 도해",
-    "symbols": [
-      "완드",
-      "컵",
-      "검",
-      "펜타클",
-      "무한 매듭"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "마법사"
   },
   {
     "id": "MA02",
-    "name_en": "The High Priestess",
-    "name_ko": "여사제",
-    "number": "II",
-    "meaning": "직관과 숨겨진 지식",
-    "celestial": "승인 원본의 큰 달과 오른쪽 작은 월상 도판",
-    "symbols": [
-      "닫힌 책",
-      "백합",
-      "기둥",
-      "혼천의",
-      "월상 도판"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "여사제"
   },
   {
     "id": "MA03",
-    "name_en": "The Empress",
-    "name_ko": "여황제",
-    "number": "III",
-    "meaning": "풍요와 돌봄",
-    "celestial": "금성의 위상 소도판",
-    "symbols": [
-      "밀 이삭",
-      "석류",
-      "쿠션",
-      "금성 표식"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "여황제"
   },
   {
     "id": "MA04",
-    "name_en": "The Emperor",
-    "name_ko": "황제",
-    "number": "IV",
-    "meaning": "질서와 책임",
-    "celestial": "화성의 지형 원판",
-    "symbols": [
-      "양 머리 조각",
-      "구체",
-      "홀",
-      "붉은 암석"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "황제"
   },
   {
     "id": "MA05",
-    "name_en": "The Hierophant",
-    "name_ko": "교황",
-    "number": "V",
-    "meaning": "전승과 배움",
-    "celestial": "고전 천구의 자오선 고리",
-    "symbols": [
-      "교차한 열쇠",
-      "삼중 홀",
-      "계단"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "교황"
   },
   {
     "id": "MA06",
-    "name_en": "The Lovers",
-    "name_ko": "연인",
-    "number": "VI",
-    "meaning": "관계와 선택",
-    "celestial": "쌍성의 서로 다른 두 궤적",
-    "symbols": [
-      "두 나무",
-      "갈림길",
-      "산",
-      "연결된 리본"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "연인"
   },
   {
     "id": "MA07",
-    "name_en": "The Chariot",
-    "name_ko": "전차",
-    "number": "VII",
-    "meaning": "방향과 전진",
-    "celestial": "북두칠성의 작은 항로",
-    "symbols": [
-      "밝고 어두운 스핑크스",
-      "바퀴",
-      "별 캐노피"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "전차"
   },
   {
     "id": "MA08",
-    "name_en": "Strength",
-    "name_ko": "힘",
-    "number": "VIII",
-    "meaning": "온화한 용기",
-    "celestial": "사자자리의 성도 단편",
-    "symbols": [
-      "사자",
-      "꽃 허리띠",
-      "작은 무한 매듭"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "힘"
   },
   {
     "id": "MA09",
-    "name_en": "The Hermit",
-    "name_ko": "은둔자",
-    "number": "IX",
-    "meaning": "성찰과 길잡이",
-    "celestial": "북극성과 짧은 방위선",
-    "symbols": [
-      "닫힌 등불",
-      "지팡이",
-      "눈 덮인 능선"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "은둔자"
   },
   {
     "id": "MA10",
-    "name_en": "Wheel of Fortune",
-    "name_ko": "운명의 수레바퀴",
-    "number": "X",
-    "meaning": "순환과 전환",
-    "celestial": "황도대의 분할 고리",
-    "symbols": [
-      "바퀴",
-      "상승과 하강의 띠",
-      "네 모서리 기록"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "운명의 수레바퀴"
   },
   {
     "id": "MA11",
-    "name_en": "Justice",
-    "name_ko": "정의",
-    "number": "XI",
-    "meaning": "균형과 판단",
-    "celestial": "천칭자리의 두 밝기 점",
-    "symbols": [
-      "저울",
-      "곧은 검",
-      "장막",
-      "돌 의자"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "정의"
   },
   {
     "id": "MA12",
-    "name_en": "The Hanged Man",
-    "name_ko": "매달린 사람",
-    "number": "XII",
-    "meaning": "멈춤과 관점 전환",
-    "celestial": "남십자자리의 기울어진 축",
-    "symbols": [
-      "T자 나무",
-      "묶인 발목",
-      "자유로운 손",
-      "잎"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "매달린 사람"
   },
   {
     "id": "MA13",
-    "name_en": "Death",
-    "name_ko": "죽음",
-    "number": "XIII",
-    "meaning": "종결과 변화",
-    "celestial": "작은 식쌍성의 밝기 도해",
-    "symbols": [
-      "흰 장미 깃발",
-      "강",
-      "떠오르는 빛",
-      "떨어진 왕관"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "죽음"
   },
   {
     "id": "MA14",
-    "name_en": "Temperance",
-    "name_ko": "절제",
-    "number": "XIV",
-    "meaning": "조율과 흐름",
-    "celestial": "두 행성의 작은 합 도해",
-    "symbols": [
-      "두 컵",
-      "절제된 물줄기",
-      "붓꽃",
-      "길"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "절제"
   },
   {
     "id": "MA15",
-    "name_en": "The Devil",
-    "name_ko": "악마",
-    "number": "XV",
-    "meaning": "집착과 자각",
-    "celestial": "어두운 성운의 윤곽",
-    "symbols": [
-      "느슨한 사슬",
-      "횃불",
-      "받침대",
-      "뿔"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "악마"
   },
   {
     "id": "MA16",
-    "name_en": "The Tower",
-    "name_ko": "탑",
-    "number": "XVI",
-    "meaning": "붕괴와 해방",
-    "celestial": "대기 속 번개의 분기",
-    "symbols": [
-      "번개",
-      "벗겨진 왕관",
-      "깨진 창",
-      "암석"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "탑"
   },
   {
     "id": "MA17",
-    "name_en": "The Star",
-    "name_ko": "별",
-    "number": "XVII",
-    "meaning": "회복과 신뢰",
-    "celestial": "하나의 주별과 일곱 보조별",
-    "symbols": [
-      "큰 별 하나",
-      "작은 별 일곱",
-      "두 물병",
-      "새"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "별"
   },
   {
     "id": "MA18",
-    "name_en": "The Moon",
-    "name_ko": "달",
-    "number": "XVIII",
-    "meaning": "불확실성과 본능",
-    "celestial": "작은 삭망 도판과 낮은 달",
-    "symbols": [
-      "두 탑",
-      "개",
-      "늑대",
-      "가재",
-      "길"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "달"
   },
   {
     "id": "MA19",
-    "name_en": "The Sun",
-    "name_ko": "태양",
-    "number": "XIX",
-    "meaning": "생명력과 명료함",
-    "celestial": "해칭으로 묘사한 태양 원판",
-    "symbols": [
-      "흰 말",
-      "해바라기",
-      "붉은 깃발",
-      "담장"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "태양"
   },
   {
     "id": "MA20",
-    "name_en": "Judgement",
-    "name_ko": "심판",
-    "number": "XX",
-    "meaning": "각성과 응답",
-    "celestial": "새벽 대기의 옅은 광선 도해",
-    "symbols": [
-      "나팔",
-      "열린 함",
-      "깃발",
-      "바다"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "심판"
   },
   {
     "id": "MA21",
-    "name_en": "The World",
-    "name_ko": "세계",
-    "number": "XXI",
-    "meaning": "완성과 통합",
-    "celestial": "천구의 적도와 황도 교차",
-    "symbols": [
-      "월계수 타원",
-      "두 지팡이",
-      "네 생물의 작은 문장"
-    ],
-    "suit_ko": "메이저 아르카나"
+    "name_ko": "세계"
   },
   {
     "id": "WA01",
-    "name_en": "Ace of Wands",
-    "name_ko": "완드 에이스",
-    "number": "A",
-    "meaning": "새로운 열정",
-    "celestial": "혜성의 작은 핵",
-    "symbols": [
-      "잎 난 완드 한 개",
-      "먼 성",
-      "새싹"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 에이스"
   },
   {
     "id": "WA02",
-    "name_en": "Two of Wands",
-    "name_ko": "완드 2",
-    "number": "II",
-    "meaning": "계획과 시야",
-    "celestial": "두 지점의 행성 시차 도해",
-    "symbols": [
-      "완드 두 개",
-      "지구본",
-      "난간"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 2"
   },
   {
     "id": "WA03",
-    "name_en": "Three of Wands",
-    "name_ko": "완드 3",
-    "number": "III",
-    "meaning": "확장과 기다림",
-    "celestial": "길게 퍼지는 혜성 꼬리",
-    "symbols": [
-      "완드 세 개",
-      "세 척의 작은 배",
-      "망토"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 3"
   },
   {
     "id": "WA04",
-    "name_en": "Four of Wands",
-    "name_ko": "완드 4",
-    "number": "IV",
-    "meaning": "환영과 기반",
-    "celestial": "작은 사각 성군",
-    "symbols": [
-      "완드 네 개",
-      "꽃 화환",
-      "입구",
-      "마을"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 4"
   },
   {
     "id": "WA05",
-    "name_en": "Five of Wands",
-    "name_ko": "완드 5",
-    "number": "V",
-    "meaning": "경쟁과 조율",
-    "celestial": "뒤얽힌 유성우의 궤적",
-    "symbols": [
-      "완드 다섯 개",
-      "빈 중앙",
-      "땅의 흔적"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 5"
   },
   {
     "id": "WA06",
-    "name_en": "Six of Wands",
-    "name_ko": "완드 6",
-    "number": "VI",
-    "meaning": "인정과 성취",
-    "celestial": "작은 왕관 모양 성군",
-    "symbols": [
-      "완드 여섯 개",
-      "월계관",
-      "말"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 6"
   },
   {
     "id": "WA07",
-    "name_en": "Seven of Wands",
-    "name_ko": "완드 7",
-    "number": "VII",
-    "meaning": "입장 지키기",
-    "celestial": "언덕 아래 일곱 관측 방향선",
-    "symbols": [
-      "완드 일곱 개",
-      "높은 턱",
-      "다른 신발"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 7"
   },
   {
     "id": "WA08",
-    "name_en": "Eight of Wands",
-    "name_ko": "완드 8",
-    "number": "VIII",
-    "meaning": "빠른 소식과 흐름",
-    "celestial": "평행한 별의 일주 궤적",
-    "symbols": [
-      "완드 여덟 개",
-      "강",
-      "먼 언덕"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 8"
   },
   {
     "id": "WA09",
-    "name_en": "Nine of Wands",
-    "name_ko": "완드 9",
-    "number": "IX",
-    "meaning": "경계와 끈기",
-    "celestial": "구름 사이의 짧은 별자리 호",
-    "symbols": [
-      "완드 아홉 개",
-      "붕대",
-      "울타리"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 9"
   },
   {
     "id": "WA10",
-    "name_en": "Ten of Wands",
-    "name_ko": "완드 10",
-    "number": "X",
-    "meaning": "부담과 책임",
-    "celestial": "낮게 가라앉는 황도 호",
-    "symbols": [
-      "완드 열 개",
-      "묶음",
-      "먼 집"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 10"
   },
   {
     "id": "WAPA",
-    "name_en": "Page of Wands",
-    "name_ko": "완드 시종",
-    "number": "PAGE",
-    "meaning": "호기심과 탐색",
-    "celestial": "혜성 발견 기록의 작은 표식",
-    "symbols": [
-      "완드 한 개",
-      "깃털 모자",
-      "모래 언덕"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 시종"
   },
   {
     "id": "WAKN",
-    "name_en": "Knight of Wands",
-    "name_ko": "완드 기사",
-    "number": "KNIGHT",
-    "meaning": "모험과 추진",
-    "celestial": "짧게 타오르는 화구의 궤적",
-    "symbols": [
-      "완드 한 개",
-      "말",
-      "도마뱀 직물"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 기사"
   },
   {
     "id": "WAQU",
-    "name_en": "Queen of Wands",
-    "name_ko": "완드 여왕",
-    "number": "QUEEN",
-    "meaning": "따뜻한 자신감",
-    "celestial": "황금빛으로 절제한 일식 외곽선",
-    "symbols": [
-      "완드 한 개",
-      "해바라기",
-      "고양이",
-      "사자 문양"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 여왕"
   },
   {
     "id": "WAKI",
-    "name_en": "King of Wands",
-    "name_ko": "완드 왕",
-    "number": "KING",
-    "meaning": "비전과 리더십",
-    "celestial": "낮은 불빛의 항성 분광선",
-    "symbols": [
-      "완드 한 개",
-      "도마뱀",
-      "사자 부조"
-    ],
-    "suit_ko": "완드"
+    "name_ko": "완드 왕"
   },
   {
     "id": "CU01",
-    "name_en": "Ace of Cups",
-    "name_ko": "컵 에이스",
-    "number": "A",
-    "meaning": "감정의 시작",
-    "celestial": "물에 비친 작은 금성",
-    "symbols": [
-      "컵 한 개",
-      "다섯 물줄기",
-      "비둘기",
-      "연잎"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 에이스"
   },
   {
     "id": "CU02",
-    "name_en": "Two of Cups",
-    "name_ko": "컵 2",
-    "number": "II",
-    "meaning": "서로의 응답",
-    "celestial": "서로 접근하는 쌍성 두 점",
-    "symbols": [
-      "컵 두 개",
-      "작은 날개 사자 문장",
-      "교환"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 2"
   },
   {
     "id": "CU03",
-    "name_en": "Three of Cups",
-    "name_ko": "컵 3",
-    "number": "III",
-    "meaning": "우정과 기쁨",
-    "celestial": "삼각형 별무리",
-    "symbols": [
-      "컵 세 개",
-      "과일",
-      "가벼운 화관"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 3"
   },
   {
     "id": "CU04",
-    "name_en": "Four of Cups",
-    "name_ko": "컵 4",
-    "number": "IV",
-    "meaning": "권태와 재검토",
-    "celestial": "희미한 변광성의 점선",
-    "symbols": [
-      "컵 네 개",
-      "나무",
-      "구름의 손"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 4"
   },
   {
     "id": "CU05",
-    "name_en": "Five of Cups",
-    "name_ko": "컵 5",
-    "number": "V",
-    "meaning": "상실과 남은 가능성",
-    "celestial": "구름에 가려진 항성 두 점",
-    "symbols": [
-      "컵 다섯 개",
-      "다리",
-      "강",
-      "먼 집"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 5"
   },
   {
     "id": "CU06",
-    "name_en": "Six of Cups",
-    "name_ko": "컵 6",
-    "number": "VI",
-    "meaning": "기억과 다정함",
-    "celestial": "오래된 성도 속 산개성단",
-    "symbols": [
-      "컵 여섯 개",
-      "흰 꽃",
-      "뜰",
-      "돌집"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 6"
   },
   {
     "id": "CU07",
-    "name_en": "Seven of Cups",
-    "name_ko": "컵 7",
-    "number": "VII",
-    "meaning": "환상과 선택",
-    "celestial": "희미한 성운의 여러 윤곽",
-    "symbols": [
-      "컵 일곱 개",
-      "보석",
-      "뱀",
-      "성",
-      "화관"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 7"
   },
   {
     "id": "CU08",
-    "name_en": "Eight of Cups",
-    "name_ko": "컵 8",
-    "number": "VIII",
-    "meaning": "떠남과 탐색",
-    "celestial": "수평선 아래 지는 달의 얇은 호",
-    "symbols": [
-      "컵 여덟 개",
-      "빈 틈",
-      "산",
-      "강"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 8"
   },
   {
     "id": "CU09",
-    "name_en": "Nine of Cups",
-    "name_ko": "컵 9",
-    "number": "IX",
-    "meaning": "만족과 여유",
-    "celestial": "아홉 별의 낮은 반원",
-    "symbols": [
-      "컵 아홉 개",
-      "둥근 선반",
-      "접은 팔"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 9"
   },
   {
     "id": "CU10",
-    "name_en": "Ten of Cups",
-    "name_ko": "컵 10",
-    "number": "X",
-    "meaning": "정서적 충만",
-    "celestial": "옅은 대기 무지개의 호",
-    "symbols": [
-      "컵 열 개",
-      "옅은 무지개",
-      "집",
-      "강"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 10"
   },
   {
     "id": "CUPA",
-    "name_en": "Page of Cups",
-    "name_ko": "컵 시종",
-    "number": "PAGE",
-    "meaning": "감수성과 새로운 감정",
-    "celestial": "해면 위 작은 별의 반사",
-    "symbols": [
-      "컵 한 개",
-      "물고기",
-      "잔잔한 파도"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 시종"
   },
   {
     "id": "CUKN",
-    "name_en": "Knight of Cups",
-    "name_ko": "컵 기사",
-    "number": "KNIGHT",
-    "meaning": "제안과 이상",
-    "celestial": "금성의 낮은 지평 통과",
-    "symbols": [
-      "컵 한 개",
-      "말",
-      "강",
-      "날개 장식"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 기사"
   },
   {
     "id": "CUQU",
-    "name_en": "Queen of Cups",
-    "name_ko": "컵 여왕",
-    "number": "QUEEN",
-    "meaning": "공감과 내면",
-    "celestial": "조수와 작은 달의 관계선",
-    "symbols": [
-      "컵 한 개",
-      "뚜껑",
-      "조개",
-      "해안"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 여왕"
   },
   {
     "id": "CUKI",
-    "name_en": "King of Cups",
-    "name_ko": "컵 왕",
-    "number": "KING",
-    "meaning": "감정의 안정",
-    "celestial": "해도 속 작은 남극성 표식",
-    "symbols": [
-      "컵 한 개",
-      "짧은 홀",
-      "물고기",
-      "먼 배"
-    ],
-    "suit_ko": "컵"
+    "name_ko": "컵 왕"
   },
   {
     "id": "SW01",
-    "name_en": "Ace of Swords",
-    "name_ko": "소드 에이스",
-    "number": "A",
-    "meaning": "명료한 판단",
-    "celestial": "희고 가는 태양 광주",
-    "symbols": [
-      "검 한 개",
-      "왕관",
-      "올리브",
-      "야자 잎"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 에이스"
   },
   {
     "id": "SW02",
-    "name_en": "Two of Swords",
-    "name_ko": "소드 2",
-    "number": "II",
-    "meaning": "보류와 교착",
-    "celestial": "대기의 두 겹 굴절선",
-    "symbols": [
-      "검 두 개",
-      "눈가리개",
-      "바다",
-      "바위"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 2"
   },
   {
     "id": "SW03",
-    "name_en": "Three of Swords",
-    "name_ko": "소드 3",
-    "number": "III",
-    "meaning": "슬픔과 진실",
-    "celestial": "비구름 속 세 유성 흔적",
-    "symbols": [
-      "검 세 개",
-      "종이처럼 평면인 심장",
-      "비"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 3"
   },
   {
     "id": "SW04",
-    "name_en": "Four of Swords",
-    "name_ko": "소드 4",
-    "number": "IV",
-    "meaning": "쉼과 회복",
-    "celestial": "가늘게 남은 밤하늘의 창",
-    "symbols": [
-      "검 네 개",
-      "작은 스테인드글라스",
-      "침상"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 4"
   },
   {
     "id": "SW05",
-    "name_en": "Five of Swords",
-    "name_ko": "소드 5",
-    "number": "V",
-    "meaning": "대가와 갈등",
-    "celestial": "깨진 듯한 성도 격자",
-    "symbols": [
-      "검 다섯 개",
-      "두 버려진 검",
-      "바다"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 5"
   },
   {
     "id": "SW06",
-    "name_en": "Six of Swords",
-    "name_ko": "소드 6",
-    "number": "VI",
-    "meaning": "이행과 이동",
-    "celestial": "도항 별자리의 점선 경로",
-    "symbols": [
-      "검 여섯 개",
-      "배",
-      "삿대",
-      "먼 강변"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 6"
   },
   {
     "id": "SW07",
-    "name_en": "Seven of Swords",
-    "name_ko": "소드 7",
-    "number": "VII",
-    "meaning": "전략과 은밀함",
-    "celestial": "부분적으로 지운 성도 좌표",
-    "symbols": [
-      "검 일곱 개",
-      "천막",
-      "발끝",
-      "두 남은 검"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 7"
   },
   {
     "id": "SW08",
-    "name_en": "Eight of Swords",
-    "name_ko": "소드 8",
-    "number": "VIII",
-    "meaning": "제약과 인식",
-    "celestial": "관측창을 막는 얇은 구름띠",
-    "symbols": [
-      "검 여덟 개",
-      "느슨한 천",
-      "물웅덩이",
-      "열린 앞길"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 8"
   },
   {
     "id": "SW09",
-    "name_en": "Nine of Swords",
-    "name_ko": "소드 9",
-    "number": "IX",
-    "meaning": "불안과 반추",
-    "celestial": "잠들지 않는 밤의 작은 별 시각표",
-    "symbols": [
-      "검 아홉 개",
-      "침상",
-      "천의 작은 장미"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 9"
   },
   {
     "id": "SW10",
-    "name_en": "Ten of Swords",
-    "name_ko": "소드 10",
-    "number": "X",
-    "meaning": "끝과 새벽",
-    "celestial": "밝아지는 지평의 박명선",
-    "symbols": [
-      "검 열 개",
-      "어두운 땅",
-      "멀리 오는 새벽"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 10"
   },
   {
     "id": "SWPA",
-    "name_en": "Page of Swords",
-    "name_ko": "소드 시종",
-    "number": "PAGE",
-    "meaning": "관찰과 질문",
-    "celestial": "바람 방향을 기록한 성도 눈금",
-    "symbols": [
-      "검 한 개",
-      "바람의 나무",
-      "세 마리 새"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 시종"
   },
   {
     "id": "SWKN",
-    "name_en": "Knight of Swords",
-    "name_ko": "소드 기사",
-    "number": "KNIGHT",
-    "meaning": "결단과 성급함",
-    "celestial": "길게 기울어진 대기 관측선",
-    "symbols": [
-      "검 한 개",
-      "말",
-      "바람",
-      "낮은 나무"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 기사"
   },
   {
     "id": "SWQU",
-    "name_en": "Queen of Swords",
-    "name_ko": "소드 여왕",
-    "number": "QUEEN",
-    "meaning": "분별과 경계",
-    "celestial": "맑게 개인 얇은 상층 대기띠",
-    "symbols": [
-      "검 한 개",
-      "열린 손",
-      "나비 부조",
-      "새"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 여왕"
   },
   {
     "id": "SWKI",
-    "name_en": "King of Swords",
-    "name_ko": "소드 왕",
-    "number": "KING",
-    "meaning": "원칙과 지성",
-    "celestial": "천구 자오선의 곧은 기준축",
-    "symbols": [
-      "검 한 개",
-      "나비 부조",
-      "두 나무"
-    ],
-    "suit_ko": "소드"
+    "name_ko": "소드 왕"
   },
   {
     "id": "PE01",
-    "name_en": "Ace of Pentacles",
-    "name_ko": "펜타클 에이스",
-    "number": "A",
-    "meaning": "현실의 기회",
-    "celestial": "작은 지구 단면 원판",
-    "symbols": [
-      "펜타클 한 개",
-      "백합",
-      "정원 문",
-      "산"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 에이스"
   },
   {
     "id": "PE02",
-    "name_en": "Two of Pentacles",
-    "name_ko": "펜타클 2",
-    "number": "II",
-    "meaning": "변화 속 조율",
-    "celestial": "서로 감기는 두 위성의 궤적",
-    "symbols": [
-      "펜타클 두 개",
-      "무한 리본",
-      "두 배"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 2"
   },
   {
     "id": "PE03",
-    "name_en": "Three of Pentacles",
-    "name_ko": "펜타클 3",
-    "number": "III",
-    "meaning": "협업과 숙련",
-    "celestial": "삼각 측량의 세 기준성",
-    "symbols": [
-      "펜타클 세 개",
-      "설계도",
-      "도구",
-      "아치"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 3"
   },
   {
     "id": "PE04",
-    "name_en": "Four of Pentacles",
-    "name_ko": "펜타클 4",
-    "number": "IV",
-    "meaning": "소유와 통제",
-    "celestial": "닫힌 작은 지구 경위선",
-    "symbols": [
-      "펜타클 네 개",
-      "의자",
-      "도시 지붕"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 4"
   },
   {
     "id": "PE05",
-    "name_en": "Five of Pentacles",
-    "name_ko": "펜타클 5",
-    "number": "V",
-    "meaning": "결핍과 도움",
-    "celestial": "창밖의 차가운 작은 겨울 별",
-    "symbols": [
-      "펜타클 다섯 개",
-      "밝은 창",
-      "눈",
-      "목발"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 5"
   },
   {
     "id": "PE06",
-    "name_en": "Six of Pentacles",
-    "name_ko": "펜타클 6",
-    "number": "VI",
-    "meaning": "나눔과 상호성",
-    "celestial": "서로 다른 밝기의 여섯 별 점",
-    "symbols": [
-      "펜타클 여섯 개",
-      "작은 저울",
-      "열린 손"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 6"
   },
   {
     "id": "PE07",
-    "name_en": "Seven of Pentacles",
-    "name_ko": "펜타클 7",
-    "number": "VII",
-    "meaning": "기다림과 점검",
-    "celestial": "느리게 움직이는 토성의 위치 기록",
-    "symbols": [
-      "펜타클 일곱 개",
-      "덩굴",
-      "괭이",
-      "흙"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 7"
   },
   {
     "id": "PE08",
-    "name_en": "Eight of Pentacles",
-    "name_ko": "펜타클 8",
-    "number": "VIII",
-    "meaning": "반복과 숙련",
-    "celestial": "여덟 밤의 관측 기록 눈금",
-    "symbols": [
-      "펜타클 여덟 개",
-      "망치",
-      "끌",
-      "작업대"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 8"
   },
   {
     "id": "PE09",
-    "name_en": "Nine of Pentacles",
-    "name_ko": "펜타클 9",
-    "number": "IX",
-    "meaning": "자립과 여유",
-    "celestial": "포도 잎 사이 작은 처녀자리",
-    "symbols": [
-      "펜타클 아홉 개",
-      "포도",
-      "장갑",
-      "작은 매"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 9"
   },
   {
     "id": "PE10",
-    "name_en": "Ten of Pentacles",
-    "name_ko": "펜타클 10",
-    "number": "X",
-    "meaning": "유산과 공동체",
-    "celestial": "오래된 성구의 열 눈금",
-    "symbols": [
-      "펜타클 열 개",
-      "두 마리 개",
-      "문장",
-      "돌 아치"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 10"
   },
   {
     "id": "PEPA",
-    "name_en": "Page of Pentacles",
-    "name_ko": "펜타클 시종",
-    "number": "PAGE",
-    "meaning": "배움과 준비",
-    "celestial": "손 안의 작은 천구 모형",
-    "symbols": [
-      "펜타클 한 개",
-      "밭",
-      "작은 숲",
-      "산"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 시종"
   },
   {
     "id": "PEKN",
-    "name_en": "Knight of Pentacles",
-    "name_ko": "펜타클 기사",
-    "number": "KNIGHT",
-    "meaning": "꾸준함과 실행",
-    "celestial": "황도 아래 느린 목성 위치선",
-    "symbols": [
-      "펜타클 한 개",
-      "멈춘 말",
-      "밭고랑"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 기사"
   },
   {
     "id": "PEQU",
-    "name_en": "Queen of Pentacles",
-    "name_ko": "펜타클 여왕",
-    "number": "QUEEN",
-    "meaning": "돌봄과 생활의 풍요",
-    "celestial": "땅 가까이 놓인 작은 혼천 고리",
-    "symbols": [
-      "펜타클 한 개",
-      "토끼",
-      "장미",
-      "돌 왕좌"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 여왕"
   },
   {
     "id": "PEKI",
-    "name_en": "King of Pentacles",
-    "name_ko": "펜타클 왕",
-    "number": "KING",
-    "meaning": "안정과 성취",
-    "celestial": "오래된 천구의 지평 고리",
-    "symbols": [
-      "펜타클 한 개",
-      "황소 부조",
-      "포도",
-      "성"
-    ],
-    "suit_ko": "펜타클"
+    "name_ko": "펜타클 왕"
   }
 ]

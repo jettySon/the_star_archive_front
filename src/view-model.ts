@@ -12,8 +12,29 @@ export type Chart = ReturnType<typeof createNatalChart> & {
 export type Card = {
   id: string;
   name_ko: string;
-  meaning: string;
-  symbols: string[];
+};
+
+export type FortuneOperation = { pending: boolean; error: string };
+
+// Display fields from FortuneReadingSnapshot in api/docs/api-contract.yaml.
+type FortunePassage = { text: string };
+export type RevealedCard = { cardId: string; position: number; orientation: 'UPRIGHT' | 'REVERSED' };
+export type FortuneReport = {
+  readingId: string;
+  fortuneType: string;
+  summary: FortunePassage;
+  synthesis: FortunePassage;
+  cards: {
+    role: string;
+    roleLabel: string;
+    card: RevealedCard;
+    symbolism: string;
+    roleMeaning: string;
+    lifeExample: string;
+    celestialConnections: FortunePassage[];
+  }[];
+  reflections: { role: string; question: string; action: string }[];
+  evidence: { id: string; kind: 'TAROT' | 'ASTROLOGY'; text: string }[];
 };
 
 export type Spread = (typeof readingModes)[ReadingMode]['count'];

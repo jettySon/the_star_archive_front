@@ -3,7 +3,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import { deckCardPose } from './deck-wheel.mjs';
 import { moveDraw, readingModes, shuffleDeck, toggleSelection } from './reading.mjs';
 import { CardBack } from './reading-view';
-import type { Card, Draw, ReadingMode } from './view-model';
+import type { Card, Draw, FortuneOperation, ReadingMode } from './view-model';
 
 type Gesture = { id: number; start: number; offset: number; step: number; moved: boolean };
 
@@ -11,10 +11,13 @@ function cardTransform(x: number, y: number, tilt: number, scale: number) {
   return `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
 }
 
-export function DeckView({ initialDraw, mode, onReveal }: {
+export function DeckView({ initialDraw, mode, operation, locked, onReshuffle, onReveal }: {
   initialDraw: Draw;
   mode: (typeof readingModes)[ReadingMode];
-  onReveal: (cards: Card[]) => void;
+  operation: FortuneOperation;
+  locked: boolean;
+  onReshuffle?: () => Promise<boolean>;
+  onReveal: (positions: number[], cards: Card[]) => void;
 }) {
   const [draw, setDraw] = useState(initialDraw);
   const [motionRequest, setMotionRequest] = useState(0);
@@ -145,16 +148,17 @@ export function DeckView({ initialDraw, mode, onReveal }: {
   }, [motionRequest]);
 
   function choose(index: number, detail: number) {
-    if (motion.current || !front(index) || (suppressClick.current && detail !== 0)) return;
+    if (operation.pending || locked || motion.current || !front(index) || (suppressClick.current && detail !== 0)) return;
     setDraw(current => {
       const next = { ...current, selected: [...current.selected] };
       return toggleSelection(next, index) ? next : current;
     });
   }
 
-  function reshuffle() {
-    if (motion.current || gesture.current) return;
-    setDraw(current => ({ ...current, deck: shuffleDeck(current.deck), selected: [] }));
+  async function reshuffle() {
+    if (operation.pending || locked || motion.current || gesture.current) return;
+    if (onReshuffle && !await onReshuffle()) return;
+    setDraw(current => ({ ...current, deck: onReshuffle ? current.deck : shuffleDeck(current.deck), selected: [] }));
     setAnnouncement('');
     setMotionRequest(current => current + 1);
   }
@@ -235,7 +239,8 @@ export function DeckView({ initialDraw, mode, onReveal }: {
             <button key={index} ref={el => { cards.current[index] = el; }} type="button" className="fan-card"
               data-index={index} data-front={front(index) ? '' : undefined} aria-hidden={!front(index)}
               aria-label={`덱의 ${index + 1}번째 카드`} tabIndex={index === cursor ? 0 : -1}
-              aria-pressed={chosen} aria-disabled={busy || (!chosen && full)} onClick={event => choose(index, event.detail)}>
+              aria-pressed={chosen} aria-disabled={operation.pending || locked || busy || (!chosen && full)}
+              onClick={event => choose(index, event.detail)}>
               <CardBack />
             </button>
           );
@@ -255,14 +260,17 @@ export function DeckView({ initialDraw, mode, onReveal }: {
       </p>}
       <div className="deck-controls">
         <button className="constellation-action" id="shuffle" type="button" aria-describedby="shuffle-help"
-          aria-disabled={busy} onClick={reshuffle}>
+          aria-disabled={operation.pending || locked || busy} onClick={reshuffle}>
           다시 섞기
         </button>
-        <button className="constellation-action constellation-action--primary" id="reveal" type="button" disabled={busy || !full}
-          onClick={() => { if (!motion.current && full) onReveal(selected); }}>
-          선택한 카드 열기
+        <button className="constellation-action constellation-action--primary" id="reveal" type="button"
+          disabled={operation.pending || busy || !full}
+          onClick={() => { if (!motion.current && full) onReveal(selected.map(card => deck.indexOf(card) + 1), selected); }}>
+          {locked && operation.error ? '해석 다시 요청' : '선택한 카드 열기'}
         </button>
       </div>
+      {operation.pending && <p className="fortune-feedback" role="status">{locked ? '해석을 불러오는 중이에요.' : '덱을 다시 섞는 중이에요.'}</p>}
+      {operation.error && <p className="fortune-feedback" role="alert">{operation.error}</p>}
     </section>
   );
 }
