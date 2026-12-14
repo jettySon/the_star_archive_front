@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { birthInstant, createChart, createDraw, currentSky, describeSkyMoments, explainReading, interpret, localDate, moveDraw, toggleSelection } from '../src/reading.mjs';
+import { birthInstant, createNatalChart, createDraw, currentSky, localDate, moveDraw, toggleSelection } from '../src/reading.mjs';
 import { dateInZone } from '../src/birth-time-zone.mjs';
 import { currentPlanets, setDe440Table } from '../src/ephemeris.mjs';
 import { deckCardPose } from '../src/deck-wheel.mjs';
@@ -14,11 +14,12 @@ import { createAppServer } from '../server.mjs';
 const cards = JSON.parse(await readFile(new URL('../assets/cards.json', import.meta.url), 'utf8'));
 const now = new Date('2026-12-07T01:00:00Z');
 
-test('deck preserves all 78 card identities and interpretation metadata', async () => {
+test('local deck preserves the 78 card identities and Korean names', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../astral-archive/data/cards-78.json', import.meta.url), 'utf8').catch(() => 'null'));
   assert.equal(cards.length, 78);
   assert.equal(new Set(cards.map(card => card.id)).size, 78);
-  assert.ok(cards.every(card => card.name_ko && card.meaning && card.symbols.length));
+  assert.ok(cards.every(card => card.name_ko));
+  assert.ok(cards.every(card => Object.keys(card).sort().join(',') === 'id,name_ko'));
   if (manifest) assert.deepEqual(cards.map(card => card.id), manifest.map(card => card.id));
 });
 
@@ -43,48 +44,35 @@ test('birth region uses its historical offset and determines the local date limi
   ];
   for (const [date, timeZone, offset] of cases) {
     const birth = { date, time: '12:00' };
-    assert.deepEqual(createChart({ ...birth, timeZone }, now), createChart({ ...birth, offset }, now));
+    assert.deepEqual(createNatalChart({ ...birth, timeZone }, now), createNatalChart({ ...birth, offset }, now));
   }
 });
 
 test('birth region handles skipped and repeated hours at a clock change', () => {
   const timeZone = 'America/New_York';
-  assert.throws(() => createChart({ date: '2024-03-10', time: '02:30', timeZone }, now), /없었던 시각/);
-  assert.throws(() => createChart({ date: '2024-11-03', time: '01:30', timeZone }, now), /같은 시각이 두 번/);
+  assert.throws(() => createNatalChart({ date: '2024-03-10', time: '02:30', timeZone }, now), /없었던 시각/);
+  assert.throws(() => createNatalChart({ date: '2024-11-03', time: '01:30', timeZone }, now), /같은 시각이 두 번/);
   const birth = { date: '2024-11-03', time: '01:30' };
-  assert.notEqual(createChart({ ...birth, offset: -240 }, now).natalMoon.longitude,
-    createChart({ ...birth, offset: -300 }, now).natalMoon.longitude);
-  assert.equal(createChart({ date: '2018-11-04', timeZone: 'America/Sao_Paulo', unknown: true }, now).natalMoon, null);
-  assert.throws(() => createChart({ date: '2011-12-30', timeZone: 'Pacific/Apia', unknown: true }, now), /사용한 날짜/);
+  assert.notEqual(createNatalChart({ ...birth, offset: -240 }, now).natalMoon.longitude,
+    createNatalChart({ ...birth, offset: -300 }, now).natalMoon.longitude);
+  assert.equal(createNatalChart({ date: '2018-11-04', timeZone: 'America/Sao_Paulo', unknown: true }, now).natalMoon, null);
+  assert.throws(() => createNatalChart({ date: '2011-12-30', timeZone: 'Pacific/Apia', unknown: true }, now), /사용한 날짜/);
 });
 
 test('known birth time affects lunar position and unknown time omits natal Moon', () => {
   const birth = { date: '2000-01-01', time: '12:00', offset: 0, unknown: false };
-  const chart = createChart(birth, now);
+  const chart = createNatalChart(birth, now);
   assert.ok(Math.abs(chart.natalSun.longitude - 280.37) < 0.1);
   assert.equal(chart.natalSun.source, 'jpl-elements');
   assert.ok(Math.abs(chart.natalMoon.longitude - 223.32) < 0.25);
   assert.equal(chart.natalMoon.source, 'schlyter-model');
-  assert.notEqual(chart.natalMoon.longitude, createChart({ ...birth, time: '20:00' }, now).natalMoon.longitude);
-  assert.equal(createChart({ ...birth, unknown: true, time: null }, now).natalMoon, null);
+  assert.notEqual(chart.natalMoon.longitude, createNatalChart({ ...birth, time: '20:00' }, now).natalMoon.longitude);
+  assert.equal(createNatalChart({ ...birth, unknown: true, time: null }, now).natalMoon, null);
 });
 
 test('reports both natal solar signs if birth time is unknown on a crossing day', () => {
-  const chart = createChart({ date: '2024-03-20', unknown: true, offset: 0 }, now);
+  const chart = createNatalChart({ date: '2024-03-20', unknown: true, offset: 0 }, now);
   assert.equal(chart.natalSun.sign, '물고기자리 · 양자리 경계');
-});
-
-test('the two sky stories describe calculated placements and avoid unknown Moon and cusp claims', () => {
-  const observedAt = new Date('2026-12-09T00:41:00Z');
-  const birth = { date: '2000-02-29', time: '15:37', timeZone: 'Asia/Seoul' };
-  const story = describeSkyMoments(createChart(birth, observedAt));
-  assert.match(story.birth, /물고기자리.*염소자리.*태어나셨네요/);
-  assert.match(story.today, /^오늘은 태양과 달이 모두 사수자리에 있는 날입니다/);
-
-  const unknown = describeSkyMoments(createChart({ ...birth, date: '2024-03-20', unknown: true, offset: 0, timeZone: undefined }, observedAt));
-  assert.match(unknown.birth, /물고기자리 · 양자리 경계/);
-  assert.doesNotMatch(unknown.birth, /달이|상상력/);
-  assert.equal(unknown.today, story.today);
 });
 
 test('cards stay unique and reachable in a full cyclic draw', () => {
@@ -126,65 +114,6 @@ test('one-, three-, and five-card readings enforce the limit and allow deselecti
   }
 });
 
-test('interpretation reflects the selected card and current Moon', () => {
-  const birth = { date: '2000-01-01', time: '12:00', offset: 540 };
-  const chart = createChart(birth, now);
-  const reading = interpret(chart, [cards[0]]);
-  assert.ok(reading.includes(cards[0].meaning));
-  assert.ok(reading.includes(chart.currentMoon.sign));
-  assert.notEqual(reading, interpret(chart, [cards[2]]));
-  const movedMoon = createChart(birth, new Date(now.getTime() + 5 * 86_400_000));
-  assert.notEqual(reading, interpret(movedMoon, [cards[0]]));
-});
-
-test('explained readings connect lunar evidence to a question specific to the selected card', () => {
-  const timestamp = new Date('2026-12-07T02:00:00Z');
-  const chart = createChart({ date: '1997-04-12', offset: 540, unknown: true }, timestamp);
-  const temperance = cards.find(card => card.id === 'MA14');
-  const rest = cards.find(card => card.id === 'SW04');
-  const balanced = explainReading(chart, [temperance]);
-  const restorative = explainReading(chart, [rest]);
-  assert.equal(balanced.summary, interpret(chart, [temperance]));
-  assert.ok(balanced.summary.includes(chart.currentMoon.sign));
-  assert.ok(balanced.reasons.some(({ text }) => text.includes(temperance.name_ko) && text.includes(temperance.meaning)));
-  assert.ok(balanced.reasons.some(({ text }) => text.includes('3.7%')));
-  assert.ok(!balanced.reasons.some(({ label }) => label.includes('출생 달')));
-  assert.ok(balanced.question.trim() && restorative.question.trim());
-  assert.notEqual(balanced.question, restorative.question);
-});
-
-test('the same card asks a phase-dependent question, including a thin waning Moon', () => {
-  const anchor = cards.find(card => card.id === 'MA09');
-  const options = { date: '1997-04-12', time: '15:40', offset: 540 };
-  const waning = explainReading(createChart(options, new Date('2026-12-07T05:40:00Z')), [anchor]);
-  const waxing = explainReading(createChart(options, new Date('2026-12-11T06:00:00Z')), [anchor]);
-  assert.match(waning.reasons[0].text, /^그믐달/);
-  assert.match(waxing.reasons[0].text, /^초승달/);
-  assert.notEqual(waning.question, waxing.question);
-});
-
-test('three-card evidence preserves each spread role and uses the final card for the next step', () => {
-  const chart = createChart({ date: '1997-04-12', time: '15:40', offset: 540 }, now);
-  const selected = [cards[0], cards[14], cards[30]];
-  const reading = explainReading(chart, selected);
-  for (const card of selected) {
-    assert.ok(reading.reasons.some(({ text }) => text.includes(card.name_ko) && text.includes(card.meaning)));
-  }
-  assert.equal(reading.question, explainReading(chart, selected.slice(-1)).question);
-  assert.notEqual(reading.question, explainReading(chart, selected.slice(0, 1)).question);
-});
-
-test('birth-Moon evidence uses shortest circular distance and a bounded angle', () => {
-  const chart = createChart({ date: '1997-04-12', time: '15:40', offset: 540 }, now);
-  const assessment = longitude => explainReading({
-    ...chart,
-    currentMoon: { ...chart.currentMoon, longitude: 2 },
-    natalMoon: { ...chart.natalMoon, longitude },
-  }, [cards[0]]).reasons.find(({ label }) => label === '출생 달과의 각도');
-  assert.match(assessment(357).text, /5\.0°/);
-  assert.equal(assessment(356.9), undefined);
-});
-
 test('standalone preview embeds its deck, backgrounds and body artwork', async () => {
   const preview = await buildPreview();
   for (const name of ['astral-field', 'archive-paper', 'archive-leather', 'study-plate', 'study-plate-mobile',
@@ -210,7 +139,7 @@ test('standalone preview embeds its deck, backgrounds and body artwork', async (
   assert.doesNotMatch(script, /^\s*import\s+.+\sfrom\s/m);
   assert.match(script, /WebGLRenderer/);
   assert.match(script, /function\s+geocentricStars\s*\(/);
-  assert.match(script, /function\s+explainReading\s*\(/);
+  assert.doesNotMatch(script, /\b(?:explainReading|explainFortune|cardQuestions|zodiacThemes)\b/);
   const parse = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: script, encoding: 'utf8' });
   assert.equal(parse.status, 0, parse.stderr);
 });
@@ -341,10 +270,8 @@ test('live sky is independent from birth input and updates across time', () => {
   const later = currentSky(new Date(now.getTime() + 60_000));
   assert.notEqual(live.currentMoon.longitude, later.currentMoon.longitude);
   assert.notEqual(live.currentSun.longitude, later.currentSun.longitude);
-  assert.deepEqual(live, {
-    currentSun: createChart({ date: '1997-04-12', time: '12:00', offset: 540 }, now).currentSun,
-    currentMoon: createChart({ date: '1997-04-12', time: '12:00', offset: 540 }, now).currentMoon,
-  });
+  createNatalChart({ date: '1997-04-12', time: '12:00', offset: 540 }, now);
+  assert.deepEqual(currentSky(now), live);
 });
 
 test('inclined orbit projects near and far sides at different scales', () => {

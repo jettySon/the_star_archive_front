@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion } from 'three';
+import { build } from 'esbuild';
 import { buildPreview } from '../scripts/build.mjs';
 import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { currentSky } from '../src/reading.mjs';
 import { catalogConstellations, geocentricStars, observableStars, visibleConstellations } from '../src/observatory.mjs';
 import { buildConstellationField, pickConstellation } from '../src/constellation-field.mjs';
@@ -72,6 +75,11 @@ function setClock(window, timestamp) {
 }
 
 const updateScreen = () => new Promise(resolve => setImmediate(resolve));
+
+async function waitForScreen(check) {
+  for (let attempt = 0; attempt < 50 && !check(); attempt++) await delay(10);
+  return check();
+}
 
 async function fillBirth(window, timeKnown, mode = 'daily') {
   const document = window.document;
@@ -441,8 +449,9 @@ test('known birth time reaches single-card reading through keyboard navigation',
   const id = await fillBirth(window, true);
   assert.match(id('chart-legend').textContent, /달 ·/);
   assert.equal(id('natal-plate-date').dateTime, '1997-04-12T15:40');
-  assert.match(id('natal-plate-story').textContent, /태어나셨네요/);
-  assert.match(id('today-plate-story').textContent, /^오늘은 /);
+  assert.match(id('natal-plate-bodies').textContent, /태양 · 양자리/);
+  assert.match(id('today-plate-bodies').textContent, /태양 ·/);
+  assert.equal(id('natal-plate-story'), null);
   assert.ok(id('today-plate-date'));
   assert.equal(id('chart').querySelector('.chart-draw').textContent.trim(), '카드 1장 뽑기');
   id('chart').querySelector('.chart-draw').click();
@@ -463,11 +472,9 @@ test('known birth time reaches single-card reading through keyboard navigation',
   assert.equal(id('reading').hidden, false);
   assert.equal(id('reading-title').textContent, '오늘의 운세');
   assert.equal(id('reading').querySelectorAll('.reading-spread-card').length, 1);
-  assert.equal(id('reading').querySelectorAll('.reading-entry').length, 1);
-  assert.match(id('reading-lead').textContent, /오늘의 달/);
-  assert.equal(id('reading-evidence').hidden, false);
-  assert.ok(id('reading-reasons').textContent.trim());
-  assert.ok(id('reading-question').textContent.trim());
+  assert.match(id('reading-unavailable').textContent, /서버에서 실행/);
+  assert.equal(id('reading-lead'), null);
+  assert.equal(id('reading-evidence'), null);
   assert.equal(id('reading').querySelector('button'), null);
   id('restart').click();
   await updateScreen();
@@ -519,14 +526,10 @@ test('the annual forecast omits today and supports three-card drag navigation an
   assert.deepEqual(spread.map(card => card.style.animationDelay), ['80ms', '230ms', '380ms']);
   assert.equal(id('reading-title').textContent, '2027 신년운세');
   assert.equal(id('reading-title').querySelector('.reading-title-year').textContent, '2027');
-  assert.deepEqual([...id('reading').querySelectorAll('.reading-entry-role')].map(role => role.textContent), [
+  assert.deepEqual(spread.map(card => card.querySelector('p').textContent), [
     '올해의 주제', '열어볼 기회', '실천 방향',
   ]);
-  for (const card of id('reading').querySelectorAll('.reading-entry h3')) {
-    assert.ok(id('reading-lead').textContent.includes(card.textContent));
-  }
-  assert.equal(id('reading-sky').children.length, 1);
-  assert.doesNotMatch(id('reading-reasons').textContent, /달의 위상|출생 달과의 각도/);
+  assert.equal(id('reading-cards-heading'), null);
   id('restart').click();
   await updateScreen();
   assert.equal(id('birth').hidden, false);
@@ -565,18 +568,12 @@ test('the life forecast presents all five roles and starts with a clean deck aft
   id('reveal').click();
   await updateScreen();
   assert.equal(id('reading-title').textContent, '내 운세 총합');
-  const frames = [...id('reading').querySelectorAll('.reading-spread-card:not([hidden]) .reading-card-frame')];
-  const entries = [...id('reading').querySelectorAll('.reading-entry:not([hidden])')];
-  assert.equal(frames.length, 5);
-  assert.deepEqual(entries.map(entry => entry.querySelector('.reading-entry-role').textContent), [
+  const spread = [...id('reading').querySelectorAll('.reading-spread-card:not([hidden])')];
+  assert.equal(spread.length, 5);
+  assert.deepEqual(spread.map(card => card.querySelector('p').textContent), [
     '과거', '현재', '반복되는 패턴', '내가 가진 힘', '앞으로의 방향',
   ]);
-  const names = entries.map(entry => entry.querySelector('h3').textContent);
-  assert.deepEqual(frames.map(frame => frame.textContent), names);
-  assert.equal(id('reading-lead').querySelectorAll('p').length, 2);
-  assert.ok(names.every(name => id('reading-lead').textContent.includes(name)));
-  assert.ok(entries.every(entry => entry.querySelector('.reading-entry-text')?.textContent.trim()));
-  assert.equal(id('reading-sky').children.length, 1);
+  assert.equal(id('reading-lead'), null);
   id('restart').click();
   await updateScreen();
   assert.equal(id('birth').hidden, false);
@@ -586,6 +583,135 @@ test('the life forecast presents all five roles and starts with a clean deck aft
   await updateScreen();
   assert.equal(id('progress').textContent, '5장 중 0장 선택');
 });
+
+test('the result view renders the supplied fortune report without local interpretation', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/reading-view.tsx', import.meta.url))],
+    bundle: true, write: false, format: 'cjs', platform: 'node', packages: 'external', jsx: 'automatic',
+  });
+  const componentModule = { exports: {} };
+  new Function('module', 'require', outputFiles[0].text)(componentModule, require);
+  const { ReadingView } = componentModule.exports;
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const report = {
+    readingId: 'test-report', fortuneType: 'DAILY',
+    summary: { text: '응답 요약' },
+    synthesis: { text: '응답 종합 해석' },
+    cards: [{
+      card: { cardId: 'MA04', position: 17, orientation: 'REVERSED' }, role: 'TODAY', roleLabel: '응답 카드 자리', symbolism: '응답 카드 상징',
+      roleMeaning: '응답 카드 해석', lifeExample: '응답 생활 예시', celestialConnections: [{ text: '응답 천체 연결' }],
+    }],
+    reflections: [{ role: 'TODAY', question: '응답 성찰 질문', action: '응답 실천' }],
+    evidence: [{ id: 'ASTROLOGY:test', kind: 'ASTROLOGY', text: '응답 천체 근거' }],
+  };
+  const result = JSDOM.fragment(renderToStaticMarkup(createElement(ReadingView, {
+    chart: { mode: 'daily' }, cards: [{ id: 'MA04', name_ko: '황제' }], report,
+  })));
+  assert.equal(result.querySelector('#reading-unavailable'), null);
+  assert.equal(result.querySelector('.reading-card-frame').textContent, '황제');
+  assert.equal(result.querySelector('.reading-spread-card p').textContent, '응답 카드 자리 · 역방향');
+  assert.deepEqual([...result.querySelectorAll('#reading-lead p')].map(p => p.textContent), ['응답 요약', '응답 종합 해석']);
+  assert.match(result.querySelector('.reading-entry-copy').textContent, /응답 카드 해석.*응답 천체 연결/);
+  assert.match(result.querySelector('.reading-reflection').textContent, /응답 성찰 질문.*응답 실천/);
+  assert.match(result.querySelector('#reading-reasons').textContent, /응답 천체 근거/);
+});
+
+for (const missingAt of [null, 'selection', 'reading']) {
+  test(missingAt ? `the connected draw replaces a missing session during ${missingAt}`
+    : 'the connected draw retries a temporary failure with the same session and request ID', async t => {
+    const requests = [];
+    const sessionId = '00000000-0000-4000-8000-000000000001';
+    const replacementId = '00000000-0000-4000-8000-000000000002';
+    const drawPath = './api/v1/fortune-draw-sessions';
+    const selectionPath = id => `${drawPath}/${id}/selection`;
+    const readingPath = './api/v1/fortune-readings';
+    const roles = ['YEAR_THEME', 'OPPORTUNITY', 'ACTION_DIRECTION'];
+    const returnedCards = ['MA04', 'MA07', 'MA12'];
+    const positions = [3, 1, 2];
+    const selections = roles.map((role, index) => ({
+      role, card: { position: positions[index], cardId: returnedCards[index], orientation: 'UPRIGHT' },
+    }));
+    const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+    const missingSession = () => reply({ code: 'DRAW_SESSION_NOT_FOUND' }, 404);
+    let temporarilyUnavailable = true;
+    const window = openApp(t, window => {
+      const embedded = window.document.getElementById('deck-data');
+      const cards = JSON.parse(embedded.textContent);
+      embedded.remove();
+      window.fetch = async (path, options) => {
+        if (path === './assets/cards.json') return reply(cards);
+        if (path === './assets/ephemeris.bin') return reply(null, 404);
+        const body = JSON.parse(options.body);
+        requests.push({ path, method: options.method, body });
+        if (path === drawPath) {
+          return reply({
+            sessionId: requests.length === 1 ? sessionId : replacementId,
+            positionCount: 78, roles, state: 'OPEN', fortuneType: 'NEW_YEAR_2027',
+          });
+        }
+        if (path.endsWith('/selection')) {
+          if (missingAt === 'selection' && path === selectionPath(sessionId)) return missingSession();
+          return reply({ state: 'SELECTED', selections });
+        }
+        if (missingAt === 'reading' && body.drawSessionId === sessionId) return missingSession();
+        if (temporarilyUnavailable) {
+          temporarilyUnavailable = false;
+          return reply({ code: 'KNOWLEDGE_UNAVAILABLE' }, 503);
+        }
+        return reply({
+          readingId: body.requestId, fortuneType: 'NEW_YEAR_2027',
+          summary: { text: '서버 요약' }, synthesis: { text: '세 자리의 서버 종합' },
+          cards: selections.map(({ role, card }, index) => ({
+            role, card, roleLabel: ['올해의 주제', '열어볼 기회', '실천 방향'][index],
+            roleMeaning: `서버 카드 해석 ${index + 1}`, symbolism: '', lifeExample: '', celestialConnections: [],
+          })),
+          reflections: [], evidence: [],
+        });
+      };
+    });
+    const submit = window.document.querySelector('#birth-form [type="submit"]');
+    assert.ok(await waitForScreen(() => !submit.disabled), 'The connected card catalog should enable the form');
+    const id = await fillBirth(window, false, 'annual');
+    id('chart').querySelector('.chart-draw').click();
+    assert.ok(await waitForScreen(() => id('wheel')), window.document.querySelector('.fortune-feedback')?.textContent);
+    for (const position of positions) id('wheel').querySelector(`[data-index="${position - 1}"]`).click();
+    await updateScreen();
+    id('reveal').click();
+    const alert = await waitForScreen(() => window.document.querySelector('.fortune-feedback[role="alert"]'));
+    assert.match(alert?.textContent ?? '', /해석 자료/);
+    assert.equal(id('shuffle').getAttribute('aria-disabled'), 'true');
+    assert.equal(id('reveal').textContent, '해석 다시 요청');
+    id('reveal').click();
+    assert.ok(await waitForScreen(() => id('reading')), 'The retried reading should be displayed');
+    const activeSessionId = missingAt ? replacementId : sessionId;
+    assert.deepEqual(requests.map(({ method, path }) => [method, path]), [
+      ['POST', drawPath],
+      ...(missingAt ? [
+        ['PUT', selectionPath(sessionId)],
+        ...(missingAt === 'reading' ? [['POST', readingPath]] : []),
+        ['POST', drawPath],
+      ] : []),
+      ['PUT', selectionPath(activeSessionId)],
+      ['POST', readingPath],
+      ['PUT', selectionPath(activeSessionId)],
+      ['POST', readingPath],
+    ]);
+    for (const { path, method, body } of requests) {
+      if (path === drawPath) assert.deepEqual(body, { fortuneType: 'NEW_YEAR_2027' });
+      if (method === 'PUT') assert.deepEqual(body, { positions });
+    }
+    const readings = requests.filter(request => request.path === readingPath);
+    const reportRequest = readings.at(-1).body;
+    assert.deepEqual(reportRequest, { requestId: reportRequest.requestId, drawSessionId: activeSessionId, natal: { sunSign: 'ARIES' } });
+    assert.deepEqual(readings.at(-2).body, reportRequest);
+    if (missingAt === 'reading') assert.notEqual(readings[0].body.requestId, reportRequest.requestId);
+    assert.equal(id('reading-unavailable'), null);
+    assert.match(id('reading-lead').textContent, /세 자리의 서버 종합/);
+    assert.deepEqual([...id('reading').querySelectorAll('.reading-entry h3')].map(heading => heading.textContent), ['황제', '전차', '매달린 사람']);
+    assert.match(id('reading').textContent, /서버 카드 해석 3/);
+  });
+}
 
 test('without WebGL, the reduced-motion Canvas draws and reorients the rings, stars, and visible Sun', t => {
   const time = '2026-12-07T02:00:00Z';
