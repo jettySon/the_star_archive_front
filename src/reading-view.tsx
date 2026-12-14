@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { readingModes } from './reading.mjs';
 import { sourceLabels } from './observatory-controller.mjs';
 import { paintSkyPlate } from './sky-plates.mjs';
@@ -90,16 +90,28 @@ export function ChartView({ chart, surfaces, onDraw, operation }: {
   );
 }
 
+function ReadingCardFrame({ name, face, reversed }: { name: string; face?: string; reversed: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className={`reading-card-frame${loaded ? ' reading-card-frame--loaded' : ''}`}>
+      <span>{name}</span>
+      {face && <img src={`./assets/art/${face}.webp`} alt="" width={480} height={720}
+        className={reversed ? 'reading-card-art reading-card-art--reversed' : 'reading-card-art'}
+        decoding="async" onLoad={() => setLoaded(true)} onError={() => setLoaded(false)} />}
+    </div>
+  );
+}
+
 export function ReadingView({ chart, cards, report }: { chart: Chart; cards: Card[]; report: FortuneReport | null }) {
   const mode = readingModes[chart.mode];
   const datedTitle = /^(\d{4}) (.+)$/.exec(mode.title);
   const cardNames = new Map(cards.map(card => [card.id, card.name_ko]));
   const spread = report
     ? report.cards.map(({ roleLabel, card }) => ({
-        id: card.cardId, name: cardNames.get(card.cardId) ?? card.cardId,
+        reversed: card.orientation === 'REVERSED', id: card.cardId, name: cardNames.get(card.cardId) ?? card.cardId,
         roleLabel: card.orientation === 'REVERSED' ? `${roleLabel} · 역방향` : roleLabel,
       }))
-    : cards.map((card, index) => ({ id: card.id, name: card.name_ko, roleLabel: mode.roles[index] }));
+    : cards.map((card, index) => ({ reversed: false, id: card.id, name: card.name_ko, roleLabel: mode.roles[index] }));
 
   return (
     <section className="scene reading" id="reading" aria-labelledby="reading-title">
@@ -112,7 +124,8 @@ export function ReadingView({ chart, cards, report }: { chart: Chart; cards: Car
         <ol className="reading-spread" aria-label="뽑은 카드">
           {spread.map((card, index) => (
             <li className="reading-spread-card" key={card.id} style={{ animationDelay: `${80 + index * 150}ms` }}>
-              <div className="reading-card-frame"><span>{card.name}</span></div>
+              <ReadingCardFrame name={card.name} reversed={card.reversed}
+                face={report && cardNames.has(card.id) ? card.id : undefined} />
               <p>{card.roleLabel}</p>
             </li>
           ))}
