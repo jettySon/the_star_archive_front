@@ -1,3 +1,4 @@
+import {connectProfiles} from './birth-profiles.mjs';
 import { Quaternion } from 'three';
 import { createNatalChart, currentSky, localDate, readingModes } from './reading.mjs';
 import { createSky } from './sky.mjs';
@@ -159,6 +160,8 @@ export function mountObservatory(root, surfaces, onBirth) {
   });
   syncBirthZone();
   syncBirthPickerFields();
+
+  connectProfiles(form,listen,()=>{syncBirthZone();syncBirthPickerFields();clearBirthError();});
 
   listen(unknownTime, 'change', () => {
     if (activeBirthPicker === birthTimePicker) closeBirthPicker();

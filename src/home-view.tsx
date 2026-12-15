@@ -83,6 +83,10 @@ function BirthDialog() {
           <form id="birth-form" className="birth-form" aria-labelledby="fortune-heading" aria-describedby="fortune-intro" noValidate hidden>
             <p className="fortune-intro" id="fortune-intro"></p>
             <div className="birth-field">
+              <label htmlFor="profile-choice">이 브라우저의 프로필</label>
+              <select id="profile-choice" defaultValue=""><option value="">직접 입력</option></select>
+            </div>
+            <div className="birth-field">
               <label id="birth-date-label" htmlFor="birth-date-trigger">생년월일</label>
               <input type="date" id="birth-date" name="date" min="1900-01-01" required hidden />
               <button type="button" className="birth-picker-trigger" id="birth-date-trigger" aria-labelledby="birth-date-label birth-date-display" aria-controls="birth-date-panel" aria-expanded="false">
@@ -142,6 +146,15 @@ function BirthDialog() {
               <label htmlFor="birth-offset">출생 당시 UTC 시차 <small>(예 +05:45)</small></label>
               <input id="birth-offset" name="offset" type="text" maxLength={6} placeholder="+05:45" autoComplete="off" spellCheck={false} disabled />
             </div>
+            <details><summary>이 브라우저에 기억하기</summary>
+              <p>저장하면 이 브라우저를 쓰는 다른 사람도 출생 정보를 볼 수 있어요. 공용 기기에서는 직접 입력을 이용해 주세요.</p>
+              <label htmlFor="profile-alias">프로필 별칭</label>
+              <input id="profile-alias" maxLength={40} autoComplete="off" />
+              <button type="button" id="profile-save">입력한 프로필 저장</button>
+              <button type="button" id="profile-delete">선택한 프로필 삭제</button>
+              <button type="button" id="profile-clear">모두 지우기</button>
+              <p role="status" id="profile-status"></p>
+            </details>
             <button type="submit" className="constellation-action constellation-action--primary"><span id="birth-submit-label"></span> <span className="scope-arrow" aria-hidden="true"></span></button>
             <p id="form-error" className="form-error" role="alert"></p>
           </form>
