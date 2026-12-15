@@ -3,6 +3,9 @@ import type { createPlanetSurfaces } from './surfaces.mjs';
 
 export type ReadingMode = keyof typeof readingModes;
 export type Chart = ReturnType<typeof createNatalChart> & {
+  manualProfileFields?:unknown[];
+  profileId:string;
+  profileAlias:string;
   mode: ReadingMode;
   birthDay: string;
   birthLocalTime: string | null;

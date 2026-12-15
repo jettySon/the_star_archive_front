@@ -161,7 +161,7 @@ export function mountObservatory(root, surfaces, onBirth) {
   syncBirthZone();
   syncBirthPickerFields();
 
-  connectProfiles(form,listen,()=>{syncBirthZone();syncBirthPickerFields();clearBirthError();});
+  const profiles=connectProfiles(form,listen,()=>{syncBirthZone();syncBirthPickerFields();clearBirthError();});
 
   listen(unknownTime, 'change', () => {
     if (activeBirthPicker === birthTimePicker) closeBirthPicker();
@@ -693,6 +693,7 @@ export function mountObservatory(root, surfaces, onBirth) {
           timeZone,
           offset,
         }, observedAt),
+        ...profiles.identity(),
         birthDay: data.get('date'),
         birthLocalTime: data.get('time'),
         mode: activeMode,
@@ -724,6 +725,7 @@ export function mountObservatory(root, surfaces, onBirth) {
     },
     restart() {
       form.reset();
+      profiles.reload();
       homeOverview = false;
       homeSelection = homeHovered = homePinned = null;
       inspectedBody = null;

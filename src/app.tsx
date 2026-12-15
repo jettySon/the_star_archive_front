@@ -1,3 +1,4 @@
+import {openDaily,confirmDaily} from './guest-daily';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -137,7 +138,15 @@ function App({ surfaces }: { surfaces: Surfaces }) {
       return;
     }
     void runRequest(async signal => {
-      const session = await openFortuneSession(chart.mode, count, signal);
+      let session;
+      if(chart.mode==='daily'){
+        const opened=await openDaily(chart,signal);
+        if(opened.report){
+          const report=opened.report;
+          if(!signal.aborted)setScene({stage:'reading',chart,cards,report});return;
+        }
+        session=opened.draw;
+      }else session=await openFortuneSession(chart.mode, count, signal);
       if (!signal.aborted) {
         setScene({
           stage: 'deck', chart, sessionId: session.sessionId,
@@ -150,7 +159,9 @@ function App({ surfaces }: { surfaces: Surfaces }) {
   function renewDraw() {
     if (scene.stage !== 'deck' || scene.submissionId) return Promise.resolve(false);
     return runRequest(async signal => {
-      const session = await openFortuneSession(scene.chart.mode, scene.draw.count, signal);
+      const opened=scene.chart.mode==='daily'?await openDaily(scene.chart,signal):null;
+      if(opened?.report){if(!signal.aborted)setScene({stage:'reading',chart:scene.chart,cards:deck.cards!,report:opened.report});return;}
+      const session=opened?.draw ?? await openFortuneSession(scene.chart.mode, scene.draw.count, signal);
       if (!signal.aborted) setScene({ ...scene, sessionId: session.sessionId });
     });
   }
@@ -168,7 +179,8 @@ function App({ surfaces }: { surfaces: Surfaces }) {
     void runRequest(async signal => {
       let report: FortuneReport;
       try {
-        report = await requestFortuneReport(chart, sessionId, positions, requestId, signal);
+        report = chart.mode==='daily' ? await confirmDaily(chart.profileId,chart,sessionId,positions[0],signal)
+          : await requestFortuneReport(chart, sessionId, positions, requestId, signal);
       } catch (failure) {
         if (!(failure instanceof FortuneSessionMissing) || signal.aborted) throw failure;
         // The faces are still hidden. Reapply the chosen positions to a new server deck.
@@ -194,6 +206,7 @@ function App({ surfaces }: { surfaces: Surfaces }) {
           onClick={restart}>처음으로</button>
       </header>
       <main>
+        {scene.stage!=='birth' && scene.chart.profileAlias && <p>{scene.chart.profileAlias}</p>}
         <HomeView hidden={stage !== 'birth'} />
         {scene.stage === 'chart' && (
           <ChartView chart={scene.chart} surfaces={surfaces} onDraw={startDraw} operation={operation} />

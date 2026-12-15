@@ -28,7 +28,9 @@ export function profileStore(storage){
       if(!valid(p))throw Error('invalid');
       const {profiles}=read();
       if(id&&!profiles.some(item=>item.id===id))throw Error('missing');
-      p.id=id||crypto.randomUUID();
+      const previous=profiles.find(item=>item.id===id);
+      const unchanged=previous && ['date','time','unknown','zone','offset'].every(k=>previous[k]===p[k]);
+      p.id=unchanged?id:crypto.randomUUID();
       write(id?profiles.map(item=>item.id===id?p:item):[...profiles,p],p.id);
       return p.id;
     },
@@ -67,4 +69,11 @@ export function connectProfiles(form,listen,refresh){
   listen(byId('profile-delete'),'click',()=>change(()=>store.remove(choice.value),'선택한 프로필을 삭제했어요.'));
   listen(byId('profile-clear'),'click',()=>{if(window.confirm('이 브라우저의 출생 프로필을 모두 지울까요?'))change(()=>store.clear(),'모든 프로필을 지웠어요.');});
   load();
+  return {reload:load,identity(){
+    const selected=store.read().profiles.find(p=>p.id===choice.value);
+    const fields=[date.value,unknown.checked?'':time.value,unknown.checked,zone.value,zone.value==='manual'?offset.value:''];
+    if(selected && JSON.stringify(fields)===JSON.stringify([selected.date,selected.time,selected.unknown,selected.zone,selected.offset]))
+      return {profileId:selected.id,profileAlias:selected.alias};
+    return {profileId:'',profileAlias:'직접 입력',manualProfileFields:fields};
+  }};
 }

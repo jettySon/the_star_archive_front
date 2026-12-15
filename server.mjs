@@ -1,3 +1,4 @@
+import {createGuestDaily} from './guest-daily.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -35,6 +36,17 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
       }
       chunks.push(chunk);
     }
+    const payload=JSON.parse(Buffer.concat(chunks));
+    if(payload.fortuneType==='DAILY'){
+      response.writeHead(409,{'Content-Type':mime['.json']}).end(JSON.stringify({code:'USE_GUEST_DAILY'}));return;
+    }
+    const drawId=payload.drawSessionId ?? request.url.match(/fortune-draw-sessions\/([a-f0-9-]+)\/selection/i)?.[1];
+    if(drawId){
+      if(!/^[a-f0-9-]{36}$/i.test(drawId)){response.writeHead(400).end();return;}
+      const check=await fetch(new URL('/api/v1/fortune-draw-sessions/'+drawId,apiOrigin),{signal,redirect:'error'});
+      if(!check.ok){response.writeHead(check.status,{'Content-Type':mime['.json']}).end(Buffer.from(await check.arrayBuffer()));return;}
+      if((await check.json()).fortuneType==='DAILY'){response.writeHead(403).end();return;}
+    }
     const upstream = await fetch(new URL(request.url, apiOrigin), {
       method: request.method, signal, redirect: 'error',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, application/problem+json' },
@@ -52,8 +64,10 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
   }
 }
 
-export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080') {
+export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null) {
+  const guestDaily=createGuestDaily(apiOrigin,{compose:preview?.compose?.bind(preview),basic:preview?.basic});
   return createServer(async (request, response) => {
+    if(request.url?.startsWith('/guest/daily/')){await guestDaily(request,response);return;}
     if (apiRoutes.some(([method, pattern]) => request.method === method && pattern.test(request.url ?? ''))) {
       if (request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
         response.writeHead(415).end();
