@@ -22,6 +22,7 @@ export function reviewedPreview(env){
     if(!paragraphs)return null;
     const {cardId,orientation}=report.cards[0].card;
     const choices=bridges[cardId+':'+orientation];
+    if(!choices)return null;
     const response=await fetch(origin+'/api/generate',{method:'POST',signal,redirect:'error',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({model:'qwen3.5:9b-q4_K_M',stream:false,think:false,
         prompt:'다음 장면에서 마지막 문장 직전에 어울리는 연결문 번호를 고르세요. '+JSON.stringify({scene:paragraphs[1],choices}),
