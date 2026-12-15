@@ -23,6 +23,7 @@ export type FortuneOperation = { pending: boolean; error: string };
 type FortunePassage = { text: string };
 export type RevealedCard = { cardId: string; position: number; orientation: 'UPRIGHT' | 'REVERSED' };
 export type FortuneReport = {
+  finalDailyParagraphs?: string[];
   readingId: string;
   fortuneType: string;
   summary: FortunePassage;

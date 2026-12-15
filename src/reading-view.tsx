@@ -1,3 +1,4 @@
+import { DailyReadingLead } from './daily-reading-lead';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { readingModes } from './reading.mjs';
 import { sourceLabels } from './observatory-controller.mjs';
@@ -141,16 +142,16 @@ export function ReadingView({ chart, cards, report }: { chart: Chart; cards: Car
 }
 
 function ReadingNotes({ report, cardNames }: { report: FortuneReport; cardNames: Map<string, string> }) {
-  const daily = (report as FortuneReport & {finalDailyParagraphs?:string[]}).finalDailyParagraphs;
-  const paragraphs = report.fortuneType==='DAILY' && daily?.length ? daily : [report.summary.text, report.synthesis.text];
   const roleLabels = new Map(report.cards.map(card => [card.role, card.roleLabel]));
 
   return (
     <div className="reading-notes">
       <section className="reading-synthesis" aria-labelledby="reading-summary-heading">
-        <h2 id="reading-summary-heading">종합 해석</h2>
+        <h2 id="reading-summary-heading">{report.fortuneType === 'DAILY' ? '오늘의 흐름' : '종합 해석'}</h2>
         <div id="reading-lead">
-          {paragraphs.map((paragraph,index)=><p key={index}>{paragraph}</p>)}
+          {report.fortuneType === 'DAILY'
+            ? <DailyReadingLead report={report} />
+            : <><p>{report.summary.text}</p><p>{report.synthesis.text}</p></>}
         </div>
       </section>
       <section className="reading-card-notes" aria-labelledby="reading-cards-heading">
