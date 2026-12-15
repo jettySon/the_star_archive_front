@@ -9,9 +9,12 @@ async function post(path:string,body:object,signal:AbortSignal){
     value.code==='DAY_CHANGED'?'한국 날짜가 바뀌었어요. 처음으로 돌아가 주세요.':'오늘의 기록을 열 수 없어요. 잠시 뒤 다시 시도해 주세요.');
   return value;
 }
-export async function openDaily(chart:Chart,signal:AbortSignal){
+export async function guestSession(signal:AbortSignal){
   const start=()=>post('session',{},signal);
-  const session=navigator.locks ? await navigator.locks.request('star-guest-start',{signal},start) : await start();
+  return navigator.locks ? await navigator.locks.request('star-guest-start',{signal},start) : await start();
+}
+export async function openDaily(chart:Chart,signal:AbortSignal){
+  const session=await guestSession(signal);
   if(!chart.profileId){
     const bytes=new TextEncoder().encode(JSON.stringify([session.scopeSalt,chart.manualProfileFields]));
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));

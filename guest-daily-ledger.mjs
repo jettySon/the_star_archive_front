@@ -26,7 +26,7 @@ export function dailyLedger(file){
     },close:()=>db.close(),
     guest(id,day){run('INSERT OR REPLACE INTO guests VALUES(?,?)',id,day);},
     known:id=>!!query('SELECT 1 FROM guests WHERE id=?',id),
-    expire(day){run('DELETE FROM pending WHERE day<?',day);run('DELETE FROM daily WHERE day<?',day);const cutoff=new Date(Date.parse(day)-400*86400000).toISOString().slice(0,10);
+    expire(day){run("DELETE FROM receipts WHERE scope LIKE 'concern:%' AND scope<?",'concern:'+day);run('DELETE FROM pending WHERE day<?',day);run('DELETE FROM daily WHERE day<?',day);const cutoff=new Date(Date.parse(day)-400*86400000).toISOString().slice(0,10);
       run('DELETE FROM receipts WHERE guest IN (SELECT id FROM guests WHERE seen<?)',cutoff);
       run('DELETE FROM guests WHERE seen<?',cutoff);},
     open(draw,guest,day,profile){run('INSERT INTO pending VALUES(?,?,?,?)',draw,guest,day,profile);},

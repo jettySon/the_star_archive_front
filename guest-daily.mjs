@@ -1,3 +1,4 @@
+import {concernReading} from './concern-reading.mjs';
 import {scopedRoute,scopedReading} from './scoped-readings.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
@@ -68,7 +69,8 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
       let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw problem(400,'INVALID');}
       const endpoint=req.url.slice('/guest/daily/'.length);
       const scoped=scopedRoute(endpoint);
-      const keys=scoped?(scoped.action==='open'?['profile']:['profile','draw','positions','natal']):{session:[],open:['profile'],confirm:['profile','draw','position','natal']}[endpoint];
+      const concernAction=endpoint==='concern-open'?'open':endpoint==='concern-confirm'?'confirm':null;
+      const keys=concernAction?(concernAction==='open'?[]:['draw','positions','category']):scoped?(scoped.action==='open'?['profile']:['profile','draw','positions','natal']):{session:[],open:['profile'],confirm:['profile','draw','position','natal']}[endpoint];
       if(!keys||!body||Object.keys(body).sort().join()!==[...keys].sort().join())throw problem(400,'INVALID');
       const at=clock(),day=koreanDay(at),db=storage();
       const cookieName=secure?'__Host-star_guest':'star_guest';
@@ -85,6 +87,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
         db.guest(guest,day);return send(200,{scopeSalt:hash('manual-profile:'+token)});
       }
       if(!guest||!db.known(guest))throw problem(401,'SESSION_REQUIRED');
+      if(concernAction)return send(200,concernReading(concernAction,body,{db,guest,day}));
       if(!uuid.test(body.profile))throw problem(400,'INVALID_PROFILE');
       if(scoped)return send(200,await scopedReading(scoped,body,{db,day,guest,upstream,uuid,signs}));
       let row=db.find(guest,day);

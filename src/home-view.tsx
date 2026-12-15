@@ -1,3 +1,4 @@
+import {ConcernView} from './concern-view';
 // The observatory controller draws into these canvases and manages the two pickers.
 export function HomeView({ hidden }: { hidden: boolean }) {
   return (
@@ -23,6 +24,7 @@ function SkyExplorer() {
         </div>
         <nav className="study-menu" aria-label="운세 선택">
           <ul className="study-fortunes" id="fortune-options"></ul>
+          <ConcernView />
         </nav>
         <div className="sky-scene">
           <div className="sky-view" id="sky-view" role="region" tabIndex={0} aria-label="지금의 하늘" aria-describedby="sky-guide">
