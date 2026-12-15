@@ -1,3 +1,4 @@
+import {reviewedDaily} from './reviewed-daily.mjs';
 import {concernReading} from './concern-reading.mjs';
 import {scopedRoute,scopedReading} from './scoped-readings.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
@@ -119,7 +120,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
         card.position!==body.position||card.cardId!==expected.cardId||card.orientation!==expected.orientation)throw problem(502,'INVALID_READING');
       delete report.localDailyTicket;
       delete report.finalDailyParagraphs;
-      const base=basic?.(report);
+      const base=reviewedDaily(report)??basic?.(report);
       if(Array.isArray(base)&&base.every(p=>typeof p==='string'))report.finalDailyParagraphs=base;
       row=db.claim(guest,day,body.profile,body.draw,body.position,at,report);
       if(row.profile!==body.profile)throw problem(409,'OTHER_PROFILE');
