@@ -31,3 +31,29 @@ export function reviewedDaily(report){
   if(kind!=='TAROT'||typeof text!=='string'||text!==detail.symbolism||createHash('sha256').update(text).digest('hex')!==story[0])return null;
   return story.slice(1);
 }
+
+// Only the upstream one-card, no-other-position ending. Leave richer passages alone.
+const multiPositionEnding='에서 확인할 점을 하나 골라, 다른 자리의 질문과 함께 돌아보세요.';
+const singleScenes=new Map([
+  ['TAROT:WA01:UPRIGHT',['3e252135898bbfbd4c6dea7a4bc82fdc7b01595daab2647b21ae24a6b65e9ed7','오늘은 떠오른 생각을 작게라도 눈앞에 놓아 보고 싶어질 수 있어요.','문득 그림책을 만들어 보고 싶다면, 첫 장에 나올 인물 하나를 종이 귀퉁이에 그려 보는 오후가 될지도 몰라요. 이야기를 끝까지 정하지 않아도 그 인물이 어디로 갈지 궁금해지는 데는 한 장이면 충분해요.']],
+  ['TAROT:WA01:REVERSED',['9388e7e7d209ab031978e5fa23eea6b70e3018eb106c6bdafb5b7672c5fdd20a','시작이 늦어진다고 해서 하고 싶은 마음까지 사라진 건 아닐 수 있어요.','연습실을 쓰려던 날에 빈 시간이 없다면, 발목을 잡은 건 의욕보다 장소일 수 있지요. 집에서 곡의 첫 소절을 흥얼거리는 동안에도 다음 연습은 조금씩 모습을 갖출 수 있어요.']],
+  ['TAROT:PEQU:UPRIGHT',['950ef416a306911243110a8e0a70068181b2d5966804eb32d90d320c532e532f','오늘은 내가 지치지 않고 건넬 수 있는 돌봄의 크기가 보일 수 있어요.','누군가에게 국을 끓여 주고 싶은 저녁이라면 내일 내 몫까지 한 냄비에 담을 수도 있겠지요. 내 끼니도 남겨 둔 덕분에 오늘의 다정함이 무리한 약속이 되지 않을 수 있어요.']],
+  ['TAROT:PEQU:REVERSED',['3e48667995a52f9f8ab9634e86ad34c72a658b98ddc6d272a42063dc3fa277a2','오늘은 여유가 없다는 느낌이 실제 남은 시간보다 먼저 찾아올 수 있어요.','퇴근길에 원고를 봐 달라는 연락이 온다면 한 쪽을 말하는지 한 권을 말하는지 아직 모르잖아요. 분량을 알고 나면 내 저녁에서 내어 줄 수 있는 시간이 조금 더 또렷해질 수 있어요.']]
+]);
+
+export function singlePositionFallback(report){
+  const detail=report.cards?.[0],period=report.period;
+  if(report.fortuneType!=='DAILY'||report.cards?.length!==1||detail?.role!=='TODAY'||
+    report.topic!=='GENERAL'||detail.interpretationPolicy!=='GENERAL'||report.versions?.knowledgeSha256!==release||
+    period?.timeZone!=='Asia/Seoul'||!/^\d{4}-\d{2}-\d{2}$/.test(period.startDate)||period.startDate!==period.endDate||
+    !report.synthesis?.text?.endsWith(multiPositionEnding))return null;
+  const {cardId,orientation}=detail.card??{};
+  if(!['UPRIGHT','REVERSED'].includes(orientation))return null;
+  const id='TAROT:'+cardId+':'+orientation;
+  const evidence=report.evidence?.filter(row=>row.id===id);
+  if(!detail.evidenceIds?.includes(id)||evidence?.length!==1)return null;
+  const [{kind,text}]=evidence;
+  if(kind!=='TAROT'||typeof text!=='string'||!text.trim()||text!==detail.symbolism)return null;
+  const scene=singleScenes.get(id);
+  return scene&&createHash('sha256').update(text).digest('hex')===scene[0]?scene.slice(1):[text];
+}
