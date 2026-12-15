@@ -17,7 +17,7 @@ import {scopedReading,scopedRoute} from '../scoped-readings.mjs';
 import {randomUUID} from 'node:crypto';
 test('concurrent confirmations choose one receipt, bind draws, and leave faults retryable',async()=>{
  const db=dailyLedger(':memory:');
- const placements=new Map();let fail=false;
+ const placements=new Map();let fail=false,reports=0;
  const upstream=async(path,method,body)=>{
    if(fail)throw Error('offline');
    await new Promise(resolve=>setTimeout(resolve,2));
@@ -26,7 +26,7 @@ test('concurrent confirmations choose one receipt, bind draws, and leave faults 
      const selections=body.positions.map((position,i)=>({role:String(i),card:{position,cardId:'SW0'+position,orientation:'UPRIGHT'}}));
      placements.set(path.split('/')[1],selections);return {selections};
    }
-   return {fortuneType:'NEW_YEAR_2027',readingId:body.requestId,cards:placements.get(body.drawSessionId)};
+   reports++;return {fortuneType:'NEW_YEAR_2027',readingId:body.requestId,cards:placements.get(body.drawSessionId)};
  };
  const ctx={db,day:'2030-12-01',guest:'guest',upstream,uuid:/^[a-f0-9-]{36}$/,signs:new Set(['ARIES'])};
  const profile=randomUUID(),other=randomUUID();
@@ -37,7 +37,7 @@ test('concurrent confirmations choose one receipt, bind draws, and leave faults 
    await assert.rejects(confirm(a,other));
    fail=true;await assert.rejects(confirm(a,profile));assert.equal(db.receipt('guest',profile,'annual:2027'),null);fail=false;
    const results=await Promise.all([confirm(a,profile),confirm(b,profile),confirm(c,other)]);
-   assert.deepEqual(results[0],results[1]);assert.notEqual(results[0].report.readingId,results[2].report.readingId);
+   assert.equal(reports,2);assert.deepEqual(results[0],results[1]);assert.notEqual(results[0].report.readingId,results[2].report.readingId);
    fail=true;assert.deepEqual(await scopedReading(scopedRoute('annual-open'),{profile},ctx),results[0]);
  }finally{db.close();}
 });
