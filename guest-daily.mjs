@@ -1,3 +1,4 @@
+import {scopedRoute,scopedReading} from './scoped-readings.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -22,7 +23,10 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
   async function upstream(path,method,body){
     const res=await fetch(new URL('/api/v1/'+path,apiOrigin),{method,redirect:'error',signal:AbortSignal.timeout(20000),
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!res.ok)throw problem(503,'API_UNAVAILABLE');
+    if(!res.ok){
+      if(res.status===404 && (await res.json().catch(()=>null))?.code==='DRAW_SESSION_NOT_FOUND')throw problem(409,'DRAW_EXPIRED');
+      throw problem(503,'API_UNAVAILABLE');
+    }
     return res.json();
   }
   async function finalize(db,row){
@@ -63,7 +67,8 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
       for await(const x of req){bytes+=x.length;if(bytes>1024)throw problem(413,'TOO_LARGE');chunks.push(x);}
       let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw problem(400,'INVALID');}
       const endpoint=req.url.slice('/guest/daily/'.length);
-      const keys={session:[],open:['profile'],confirm:['profile','draw','position','natal']}[endpoint];
+      const scoped=scopedRoute(endpoint);
+      const keys=scoped?(scoped.action==='open'?['profile']:['profile','draw','positions','natal']):{session:[],open:['profile'],confirm:['profile','draw','position','natal']}[endpoint];
       if(!keys||!body||Object.keys(body).sort().join()!==[...keys].sort().join())throw problem(400,'INVALID');
       const at=clock(),day=koreanDay(at),db=storage();
       const cookieName=secure?'__Host-star_guest':'star_guest';
@@ -74,12 +79,14 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
         db.expire(day);
         if(!guest||!db.known(guest)){
           token=randomBytes(32).toString('hex');guest=hash(token);
-          res.setHeader('Set-Cookie',cookieName+'='+token+'; Path=/; Max-Age=172800; HttpOnly; SameSite=Strict'+(secure?'; Secure':''));
+
         }
+        res.setHeader('Set-Cookie',cookieName+'='+token+'; Path=/; Max-Age=34560000; HttpOnly; SameSite=Strict'+(secure?'; Secure':''));
         db.guest(guest,day);return send(200,{scopeSalt:hash('manual-profile:'+token)});
       }
       if(!guest||!db.known(guest))throw problem(401,'SESSION_REQUIRED');
       if(!uuid.test(body.profile))throw problem(400,'INVALID_PROFILE');
+      if(scoped)return send(200,await scopedReading(scoped,body,{db,day,guest,upstream,uuid,signs}));
       let row=db.find(guest,day);
       if(row && row.profile!==body.profile)throw problem(409,'OTHER_PROFILE');
       if(row?.basic)return send(200,await finalize(db,row));

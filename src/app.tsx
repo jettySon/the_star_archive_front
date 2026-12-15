@@ -1,9 +1,8 @@
-import {openDaily,confirmDaily} from './guest-daily';
+import {openDaily,confirmScoped} from './guest-daily';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { DeckView } from './deck-view';
-import { FortuneSessionMissing, openFortuneSession, requestFortuneReport } from './fortune-api';
 import { HomeView } from './home-view';
 import { mountObservatory } from './observatory-controller.mjs';
 import { createDraw, readingModes } from './reading.mjs';
@@ -138,15 +137,13 @@ function App({ surfaces }: { surfaces: Surfaces }) {
       return;
     }
     void runRequest(async signal => {
-      let session;
-      if(chart.mode==='daily'){
+
         const opened=await openDaily(chart,signal);
         if(opened.report){
           const report=opened.report;
           if(!signal.aborted)setScene({stage:'reading',chart,cards,report});return;
         }
-        session=opened.draw;
-      }else session=await openFortuneSession(chart.mode, count, signal);
+      const session=opened.draw;
       if (!signal.aborted) {
         setScene({
           stage: 'deck', chart, sessionId: session.sessionId,
@@ -159,9 +156,9 @@ function App({ surfaces }: { surfaces: Surfaces }) {
   function renewDraw() {
     if (scene.stage !== 'deck' || scene.submissionId) return Promise.resolve(false);
     return runRequest(async signal => {
-      const opened=scene.chart.mode==='daily'?await openDaily(scene.chart,signal):null;
+      const opened=await openDaily(scene.chart,signal);
       if(opened?.report){if(!signal.aborted)setScene({stage:'reading',chart:scene.chart,cards:deck.cards!,report:opened.report});return;}
-      const session=opened?.draw ?? await openFortuneSession(scene.chart.mode, scene.draw.count, signal);
+      const session=opened.draw;
       if (!signal.aborted) setScene({ ...scene, sessionId: session.sessionId });
     });
   }
@@ -172,24 +169,12 @@ function App({ surfaces }: { surfaces: Surfaces }) {
       setScene({ stage: 'reading', chart: scene.chart, cards: offlineCards, report: null });
       return;
     }
-    const { chart, draw, sessionId } = scene;
+    const { chart, sessionId } = scene;
     const cards = deck.cards;
     const requestId = scene.submissionId ?? crypto.randomUUID();
     setScene({ ...scene, submissionId: requestId });
     void runRequest(async signal => {
-      let report: FortuneReport;
-      try {
-        report = chart.mode==='daily' ? await confirmDaily(chart.profileId,chart,sessionId,positions[0],signal)
-          : await requestFortuneReport(chart, sessionId, positions, requestId, signal);
-      } catch (failure) {
-        if (!(failure instanceof FortuneSessionMissing) || signal.aborted) throw failure;
-        // The faces are still hidden. Reapply the chosen positions to a new server deck.
-        const replacement = await openFortuneSession(chart.mode, draw.count, signal);
-        if (signal.aborted) return;
-        const replacementRequestId = crypto.randomUUID();
-        setScene({ ...scene, sessionId: replacement.sessionId, submissionId: replacementRequestId });
-        report = await requestFortuneReport(chart, replacement.sessionId, positions, replacementRequestId, signal);
-      }
+      const report=await confirmScoped(chart,sessionId,positions,signal);
       if (!signal.aborted) setScene({ stage: 'reading', chart, cards, report });
     });
   }

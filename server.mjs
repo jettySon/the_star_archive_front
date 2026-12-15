@@ -37,7 +37,7 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
       chunks.push(chunk);
     }
     const payload=JSON.parse(Buffer.concat(chunks));
-    if(payload.fortuneType==='DAILY'){
+    if(['DAILY','NEW_YEAR_2027','LIFE_OVERVIEW'].includes(payload.fortuneType)){
       response.writeHead(409,{'Content-Type':mime['.json']}).end(JSON.stringify({code:'USE_GUEST_DAILY'}));return;
     }
     const drawId=payload.drawSessionId ?? request.url.match(/fortune-draw-sessions\/([a-f0-9-]+)\/selection/i)?.[1];
@@ -45,7 +45,7 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
       if(!/^[a-f0-9-]{36}$/i.test(drawId)){response.writeHead(400).end();return;}
       const check=await fetch(new URL('/api/v1/fortune-draw-sessions/'+drawId,apiOrigin),{signal,redirect:'error'});
       if(!check.ok){response.writeHead(check.status,{'Content-Type':mime['.json']}).end(Buffer.from(await check.arrayBuffer()));return;}
-      if((await check.json()).fortuneType==='DAILY'){response.writeHead(403).end();return;}
+      if(['DAILY','NEW_YEAR_2027','LIFE_OVERVIEW'].includes((await check.json()).fortuneType)){response.writeHead(403).end();return;}
     }
     const upstream = await fetch(new URL(request.url, apiOrigin), {
       method: request.method, signal, redirect: 'error',
