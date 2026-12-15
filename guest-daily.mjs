@@ -12,7 +12,7 @@ const signs=new Set('ARIES TAURUS GEMINI CANCER LEO VIRGO LIBRA SCORPIO SAGITTAR
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function problem(status,code){return Object.assign(new Error(code),{status});}
 
-export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,compose,deadlineMs=15000}={}){
+export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,compose,metrics,deadlineMs=15000}={}){
   function storage(){
     if(!ledger){
       const dir=join(homedir(),'.local','share','the-star-archive');
@@ -37,6 +37,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
     if(db.beginProse(row.request,now+deadlineMs)){
       let paragraphs=null;
       const signal=AbortSignal.timeout(deadlineMs);
+      const started=performance.now();
       try{
         if(compose){
           const timeout=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
@@ -44,6 +45,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
           if(!signal.aborted && Array.isArray(value)&&value.every(p=>typeof p==='string'))paragraphs=value;
         }
       }catch{}
+      if(compose)metrics?.composition(Boolean(paragraphs?.length),performance.now()-started);
       db.finish(row.request,paragraphs);
     }
     for(;;){
@@ -58,7 +60,13 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
     return {report};
   }
   return async(req,res)=>{
-    const send=(status,value)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));
+    const type=({'/guest/daily/confirm':'daily','/guest/daily/annual-confirm':'annual',
+      '/guest/daily/life-confirm':'life','/guest/daily/concern-confirm':'concern'})[req.url];
+    const send=(status,value)=>{
+      if(type&&req.method==='POST')metrics?.confirmation(type,status);
+      if(status===409&&value.code==='OTHER_PROFILE')metrics?.profileLimit();
+      return res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));
+    };
     try{
       const secure=process.env.NODE_ENV==='production'||!!req.socket.encrypted;
       const origin=secure?process.env.STAR_PUBLIC_ORIGIN:('http://'+req.headers.host);

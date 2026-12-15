@@ -64,8 +64,8 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
   }
 }
 
-export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null) {
-  const guestDaily=createGuestDaily(apiOrigin,{compose:preview?.compose?.bind(preview),basic:preview?.basic});
+export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null, guestOptions = {}) {
+  const guestDaily=createGuestDaily(apiOrigin,{...guestOptions,compose:preview?.compose?.bind(preview),basic:preview?.basic});
   return createServer(async (request, response) => {
     if(request.url?.startsWith('/guest/daily/')){await guestDaily(request,response);return;}
     if (apiRoutes.some(([method, pattern]) => request.method === method && pattern.test(request.url ?? ''))) {
