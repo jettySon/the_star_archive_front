@@ -1,6 +1,7 @@
 import { DailyReading } from './daily-view';
 import { AnnualReading } from './annual-reading';
 import { useMemo, useState } from 'react';
+import { DailyReadingLead } from './daily-reading-lead';
 import { readingModes } from './reading.mjs';
 import { sourceLabels } from './observatory-controller.mjs';
 import { observations, layoutMarkers } from './observations.mjs';
@@ -166,10 +167,11 @@ function ReadingNotes({ report, cardNames }: { report: FortuneReport; cardNames:
   return (
     <div className="reading-notes">
       <section className="reading-synthesis" aria-labelledby="reading-summary-heading">
-        <h2 id="reading-summary-heading">종합 해석</h2>
+        <h2 id="reading-summary-heading">{report.fortuneType === 'DAILY' ? '오늘의 흐름' : '종합 해석'}</h2>
         <div id="reading-lead">
-          <p>{report.summary.text}</p>
-          <p>{report.synthesis.text}</p>
+          {report.fortuneType === 'DAILY'
+            ? <DailyReadingLead report={report} />
+            : <><p>{report.summary.text}</p><p>{report.synthesis.text}</p></>}
         </div>
       </section>
       <section className="reading-card-notes" aria-labelledby="reading-cards-heading">
