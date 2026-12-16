@@ -95,8 +95,22 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
     }
     const path = request.url?.split('?')[0];
     const file = path === '/' ? 'index.html' : path?.slice(1) ?? '';
+    const pressAsset = /^press-assets\/((?:(?:press|titles|deck)\/)?[\w-]+\.(?:svg|jpg|webp|woff2))$/.exec(file);
+    if (file === 'press.html' && ['GET','HEAD'].includes(request.method)) {
+      try {
+        const { buildPress } = await import('./scripts/build-press.mjs');
+        const html = await buildPress({offline:false});
+        response.writeHead(200, {'Content-Type':mime['.html'],'Cache-Control':'no-store',
+          'Content-Length':Buffer.byteLength(html),'X-Content-Type-Options':'nosniff'});
+        response.end(request.method === 'HEAD' ? undefined : html);
+      } catch (error) {
+        console.error(error);
+        response.writeHead(500).end();
+      }
+      return;
+    }
     const isPublic = /^(?:index\.html|styles\.css|src\/[a-z-]+\.mjs|assets\/(?:cards\.json|annual-sky-2027\.json|ephemeris\.bin|reading-font-licenses\.txt|[\w-]+\.(?:webp|woff2)|art\/[A-Z0-9]+\.webp))$/.test(file);
-    if (!['GET', 'HEAD'].includes(request.method) || !isPublic) {
+    if (!['GET', 'HEAD'].includes(request.method) || (!isPublic && !pressAsset)) {
       response.writeHead(404).end();
       return;
     }
@@ -115,14 +129,14 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
       }
       return;
     }
-    const url = new URL(file, root);
+    const url = new URL(pressAsset ? 'src/press/assets/' + pressAsset[1] : file, root);
     const info = await stat(url).catch(() => null);
     if (!info?.isFile()) {
       response.writeHead(404).end();
       return;
     }
     response.writeHead(200, {
-      'Content-Type': mime[extname(file)],
+      'Content-Type': mime[extname(file)] ?? ({'.svg':'image/svg+xml','.jpg':'image/jpeg'})[extname(file)],
       'Content-Length': info.size,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',

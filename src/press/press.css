@@ -1,0 +1,91 @@
+/* Shared by the live cover and the proof sheet. */
+.identity{display:flex;align-items:center;gap:.66em;font-size:clamp(14px,1.2vw,21px)}
+.identity>img{width:3.6em;height:3.6em;object-fit:contain}
+.identity div{width:7.1em}
+.identity div img{display:block;width:100%}
+.identity div img+img{margin: .4em auto 0;width:91%}
+.impression{
+  position:relative;display:block;container-type:inline-size;isolation:isolate;
+  padding:0;border:0;background:none;cursor:pointer;color:#fff0d6;
+  font:600 1rem PressKR,AppleMyungjo,Batang,serif;
+  filter:drop-shadow(0 3px 1px #612c1429);
+  --print:url(assets/press/nib.webp);
+  aspect-ratio:1100/239;
+}
+.impression:hover,.impression:disabled{opacity:1}
+.impression:before,.impression .detail,.impression .pass{
+  position:absolute;inset:0;pointer-events:none;
+}
+.impression:before,.impression .detail{
+  content:'';background:var(--print) center/contain no-repeat;
+  transition:transform .42s cubic-bezier(.2,.66,.15,1),filter .32s;
+}
+.impression .pass{
+  display:grid;place-items:center;white-space:nowrap;right:3.4%;
+  font-size:5.55cqw;letter-spacing:.025em;
+}
+/* Both halves use the original print. The seam sits before the pen nib. */
+[data-plate=nib]{
+  --seam:70.8% 0%,70.8% 5%,70.62% 10%,70.8% 15%,70.91% 20%,
+    70.8% 25%,70.65% 30%,70.8% 35%,70.94% 40%,70.8% 45%,
+    70.68% 50%,70.8% 55%,70.98% 60%,70.8% 65%,70.64% 70%,
+    70.8% 75%,70.9% 80%,70.8% 85%,70.66% 90%,70.8% 95%,70.8% 100%;
+}
+[data-plate=nib] .pass{right:6%;font-size:5.2cqw;letter-spacing:.01em}
+[data-plate=nib]:before,[data-plate=nib] .detail{
+  mask:radial-gradient(circle at 70.8% 50%,transparent .48cqw,#000 .64cqw) 0 0 / 100% 10% repeat-y;
+}
+[data-plate=nib]:before{clip-path:polygon(0 0,var(--seam),0 100%)}
+[data-plate=nib] .detail{
+  clip-path:polygon(100% 0,var(--seam),100% 100%);
+  transform-origin:70.8% 96%;
+}
+@media (hover:hover) and (pointer:fine){
+  [data-plate=nib]:hover .detail,.option:hover [data-plate=nib] .detail{transform:rotate(3deg)}
+}
+[data-plate=nib]:focus-visible .detail{transform:rotate(3deg)}
+.opening [data-plate=nib] .detail{animation:detach-nib .58s ease-in-out forwards}
+.opening [data-plate=nib]:before,.opening [data-plate=nib] .pass{animation:counterpull .52s ease-out both}
+@keyframes detach-nib{
+  34%{transform:rotate(10deg) skewY(-3deg);filter:drop-shadow(-1px 2px 2px #20120940)}
+  54%{transform:translate(2%,-3%) rotate(16deg) skewY(-1deg);opacity:1}
+  78%{transform:translate(10%,7%) rotate(21deg);opacity:.88}
+  to{transform:translate(19%,28%) rotate(28deg);opacity:0}
+}
+@keyframes counterpull{
+  42%{transform:translateX(-.95%)}
+  70%{transform:translateX(.24%)}
+  to{transform:translateX(0)}
+}
+[data-plate=ticket]{
+  --print:url(assets/press/ticket.webp);aspect-ratio:1088/296;
+}
+[data-plate=ticket] .pass{right:0;font-size:5.3cqw;text-shadow:0 1px 1px #76200b}
+[data-plate=ticket]:before{clip-path:inset(0 0 0 22.5%);filter:brightness(.88)}
+[data-plate=ticket] .detail{clip-path:inset(0 77.25% 0 0);transform-origin:22.7% 93%;filter:brightness(.88)}
+[data-plate=ticket]:is(:hover,:focus-visible) .detail{transform:rotate(-4deg)}
+.opening [data-plate=ticket] .detail{animation:tear .55s both}
+@keyframes tear{
+  40%{transform:rotate(-14deg) skewY(5deg)}
+  70%{transform:translate(-7%,6%) rotate(-20deg)}
+  to{transform:translate(-17%,20%) rotate(-29deg);opacity:0}
+}
+[data-plate=letter]{
+  aspect-ratio:auto;display:flex;justify-content:center;align-items:center;gap:1.2em;
+  color:#7e2115;filter:none
+}
+[data-plate=letter]:before{display:none}
+[data-plate=letter] .pass{
+  position:static;font-size:clamp(15px,1.25vw,21px);
+  padding:.42em .35em;border-block:1px solid #8b332988
+}
+.letter-wax{width:clamp(64px,10svh,110px);filter:drop-shadow(1px 4px 2px #421b1540);transition:transform .4s,filter .4s}
+.written .letter-wax{filter:drop-shadow(1px 5px 3px #421b1550) saturate(1.35);transform:rotate(-9deg)}
+[data-plate=letter]:is(:hover,:focus-visible) .letter-wax{transform:translateY(-4px) rotate(8deg)}
+.opening .letter-wax{animation:seal-letter .5s both}
+@keyframes seal-letter{35%{transform:translateY(-5px) scale(1.1)}65%{transform:translateY(2px) scale(.9)}to{transform:none}}
+@media(max-height:650px){.letter-wax{width:52px}}
+@media(prefers-reduced-motion:reduce){
+  .impression .detail{transform:none!important}
+  .impression *,.impression:before{transition:none!important;animation:none!important}
+}

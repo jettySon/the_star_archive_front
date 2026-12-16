@@ -6,6 +6,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "build:press": "node scripts/build-press.mjs",
     "dev": "node server.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
