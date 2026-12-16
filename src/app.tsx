@@ -194,7 +194,7 @@ function App({ surfaces }: { surfaces: Surfaces }) {
         {scene.stage!=='birth' && scene.chart.profileAlias && <p>{scene.chart.profileAlias}</p>}
         <HomeView hidden={stage !== 'birth'} />
         {scene.stage === 'chart' && (
-          <ChartView chart={scene.chart} surfaces={surfaces} onDraw={startDraw} operation={operation} />
+          <ChartView chart={scene.chart} onDraw={startDraw} operation={operation} />
         )}
         {scene.stage === 'deck' && (
           <DeckView initialDraw={scene.draw} mode={readingModes[scene.chart.mode]}

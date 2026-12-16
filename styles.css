@@ -1040,3 +1040,224 @@ body[data-stage="deck"] .observatory::after, body[data-stage="reading"] .observa
 #planet-name { font-size: 1.16rem; color: var(--archive-wine); margin-bottom: 2px; }
 #sky-detail { padding: 0; color: var(--archive-ink); }
 #sky-source { margin-top: 4px; font-size: .65rem; color: #694830; }
+
+.journal { color:#ecddc5; --chart-width:58rem; }
+.journal-switch { display:flex; margin:1.1rem 0 .5rem; border-bottom:1px solid #977c51; }
+.journal-switch button { padding:.55rem 1.1rem; color:#c9bbab; background:#141b23; border:0; font:inherit; }
+.journal-switch button[aria-pressed=true] { background:#dbc59d; color:#262018; }
+.journal time,.journal-figure p { font-size:.84rem; color:#e0d3bd; }
+.journal-spread { width:min(100%,58rem); display:grid; grid-template-columns:1fr 1fr; gap:clamp(20px,4vw,60px); align-items:center; margin-top:1.6rem; background:#0e1822ed; border-block:1px solid #917c58; padding:clamp(14px,2vw,30px); }
+.journal-figure > svg { display:block; width:100%; max-width:440px; margin:auto; }
+.journal-marker { cursor:pointer; fill:#ead6ad; }
+.journal-marker .marker-face { fill:#263e50; stroke:#b49d75; }
+.journal-marker[aria-pressed=true] .marker-face { fill:#e3c793; stroke:#fff0cc; stroke-width:2; }
+.journal-marker, .journal-list .planet-sign { color:#e5c693; }
+.journal-marker[aria-pressed=true] { color:#192232; }
+.journal-marker:focus { outline:none; }
+.marker-focus { fill:none; stroke:transparent; pointer-events:none; }
+.journal-marker:focus-visible .marker-focus { stroke:#ffe1a8; stroke-width:2; }
+.journal-marker, .journal-switch button, .journal-list button { -webkit-tap-highlight-color:transparent; }
+.journal-switch button, .journal-list button { border-radius:.45rem; }
+.journal-switch button:focus-visible, .journal-list button:focus-visible { outline:2px solid #ffe1a8; outline-offset:-2px; }
+.planet-sign { pointer-events:none; }
+.journal-list { min-width:0; text-align:start; }
+.journal-list h2 { color:#e5cfaa; margin-bottom:.65rem; font-size:1.3rem; }
+.journal-list button { display:grid; width:100%; grid-template-columns:1.3rem 3.2rem 1fr auto; align-items:center; gap:.35rem; min-height:44px; background:transparent; border:0; border-top:1px solid #52504b; text-align:start; color:#e5dcca; font:inherit; font-size:.83rem; }
+.journal-list button[aria-pressed=true] { background:#2b3944; }
+.journal-list small { color:#d0bfa0; }
+.journal .chart-caption { max-width:60ch; line-height:1.65; }
+@media(max-width:700px){.journal-spread {grid-template-columns:minmax(0,1fr);gap:1.3rem}.journal-figure > svg{max-width:340px}.journal .chart-footer{display:grid}.journal-list button{grid-template-columns:1.2rem 2.8rem 1fr auto}}
+
+@font-face {
+  font-family: Deck Diphylleia;
+  src: url('./assets/deck-diphylleia.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Deck Hahmlet;
+  src: url('./assets/deck-hahmlet.woff2') format('woff2');
+  font-weight: 550;
+  font-display: swap;
+}
+.scene.deck {
+  justify-content: center;
+  padding: clamp(72px,8svh,100px) var(--edge) max(24px,env(safe-area-inset-bottom));
+}
+.deck h1, .deck #deck-help { font-family: 'Deck Diphylleia',var(--serif); font-weight:400; }
+.deck h1 { font-size:clamp(2.1rem,4.4vw,4.3rem); line-height:1.18; }
+.deck #deck-help { margin-top:.55rem; font-size:clamp(.88rem,1.3vw,1.07rem); }
+.deck-tools {
+  display:flex; justify-content:flex-end; width:min(100%,57rem);
+  margin-top:clamp(6px,1.5svh,18px);
+}
+.deck #shuffle, .deck #reveal { font-family:'Deck Hahmlet',var(--serif); font-weight:550; }
+.deck #shuffle { min-height:44px; padding:4px 10px; color:#dbccaf; font-size:.84rem; }
+.deck #shuffle span { margin-right:3px; font-family:system-ui; color:#d9ae75; }
+.deck .wheel { width:min(100%,1060px); height:clamp(220px,36svh,385px); margin:0; }
+.deck .slots { margin-top:0; }
+.deck .slot.occupied { color:#ffe2a6; }
+.deck .progress { margin:4px 0 2px; color:#e2d0ac; }
+.deck .deck-next-role { margin:0; }
+.deck .deck-controls { margin-top:6px; }
+.deck #reveal {
+  display:flex; flex-direction:column; align-items:center; gap:5px; min-width:145px;
+  background:none; border:0; box-shadow:none; padding:4px 12px; color:#fff0ce;
+  font-size:clamp(.98rem,1.5vw,1.2rem);
+}
+.deck #reveal::before {
+  position:static; width:clamp(64px,9svh,86px); height:auto; aspect-ratio:1;
+  background:url('./assets/deck-wax.webp') center/contain no-repeat;
+  filter:drop-shadow(0 3px 3px #07060bc0);
+}
+.deck #reveal::after { content:none; }
+.deck #reveal:disabled { opacity:.60; filter:saturate(.55); }
+.deck #reveal:not(:disabled):hover { translate:none; color:white; }
+.deck #reveal:not(:disabled):hover::before { filter:brightness(1.14) drop-shadow(0 3px 3px #07060bc0); }
+.deck #reveal:not(:disabled):active::before { scale:.97; }
+.deck #reveal:focus-visible,.deck #shuffle:focus-visible { outline:2px dashed #efcf90; outline-offset:2px; border-radius:8px; }
+body[data-stage="deck"] #restart { min-height:44px; padding-inline:9px; font-size:.84rem; }
+@media (max-width:600px) {
+  .deck .wheel { height:clamp(195px,34svh,310px); }
+  .deck .deck-tools { margin-top:2px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .deck #reveal:not(:disabled):active,.deck #reveal:not(:disabled):active::before { translate:none; scale:1; }
+}
+@media (max-width:365px) and (max-height:620px) {
+  .scene.deck { padding-block:68px max(12px,env(safe-area-inset-bottom)); }
+  .deck h1 { font-size:1.8rem; }
+  .deck #deck-help { margin-top:3px; }
+  .deck .wheel { height:169px; }
+  .deck #reveal::before { width:58px; }
+}
+
+/* The deck and seal share a single pool of light on the reading table. */
+body[data-stage="deck"] :is(.archive-frame, #sky, #sky-3d) { display:none; }
+body[data-stage="deck"] .observatory {
+  background: #111923 url('./assets/moonlit-desk.webp') center / cover no-repeat;
+}
+body[data-stage="deck"] .observatory::before { display:none; }
+body[data-stage="deck"] .observatory::after {
+  background:linear-gradient(92deg,#080e17e8 0%,#0d1521bb 27%,transparent 61%),
+    linear-gradient(0deg,#0a101c66,transparent 34%);
+}
+.scene.deck {
+  display:grid; grid-template-columns:minmax(0,.75fr) minmax(0,1.6fr);
+  align-content:center; align-items:center; gap:clamp(22px,4vw,80px);
+  padding:clamp(88px,10vh,134px) clamp(32px,5vw,110px) max(38px,env(safe-area-inset-bottom));
+}
+.deck-heading { min-width:0; text-align:start; align-self:center; padding-bottom:12vh; }
+.deck-heading time { color:#b4c1c9; font: .78rem/1.4 var(--sans); letter-spacing:.18em; font-variant-numeric:tabular-nums; }
+.deck-heading h1 { max-width:6.5em; margin:18px 0; color:#f4f1e7; font-size:clamp(3.3rem,5.6vw,6.2rem); line-height:1.12; letter-spacing:-.06em; }
+.deck-heading #deck-help { max-width:19em; line-height:1.8; color:#d0d6d9; text-wrap:pretty; word-break:keep-all; }
+.deck-heading .progress { margin-top:clamp(18px,3vh,40px); color:#dacbb0; }
+.deck-heading .deck-next-role { color:#c1c9cb; }
+.deck-table { position:relative; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; padding-top:clamp(80px,14vh,168px); }
+.deck-table .deck-tools { width:100%; margin:0; }
+.deck-table #shuffle { color:#f0efea; }
+.deck-table .wheel { width:100%; height:clamp(230px,35vh,410px); }
+.deck-table .deck-inlay { background:transparent; border:0; outline:0; box-shadow:none; }
+.deck-table .deck-inlay::before,.deck-table .deck-inlay::after { display:none; }
+.deck-table .wheel::before { inset:35% 4% 18%; background:radial-gradient(ellipse,#141924aa,transparent 69%); }
+.deck-imprint { margin-top:8px; display:grid; justify-items:center; gap:7px; }
+.deck-imprint .slots { gap:7px; }
+.deck-imprint .slot { width:18px; height:25px; font-size:11px; background:#141d27aa; }
+.deck-imprint .slot.occupied { background:#4a352b; color:#f5e2b8; }
+.deck-imprint #reveal { color:#f3eee1; text-shadow:0 1px 4px #121821; }
+.deck-imprint #reveal::before { filter:drop-shadow(3px 6px 3px #08080bc7); }
+.deck-table .fortune-feedback { text-wrap:balance; }
+@media (max-width:760px) {
+  body[data-stage="deck"] .observatory { background-position:67% center; }
+  body[data-stage="deck"] .observatory::after { background:linear-gradient(170deg,#101924e8 0%,#111c29b3 29%,transparent 57%,#0d141f77); }
+  .scene.deck { display:flex; justify-content:center; align-items:stretch; gap:0; padding:72px 18px max(20px,env(safe-area-inset-bottom)); }
+  .deck-heading { align-self:stretch; padding:0 4px; }
+  .deck-heading h1 { max-width:none; font-size:clamp(2.4rem,9vw,3.6rem); margin:5px 0; }
+  .deck-heading time { font-size:.7rem; }
+  .deck-heading #deck-help { max-width:none; margin-top:3px; font-size:.88rem; }
+  .deck-heading .progress { margin-top:8px; }
+  .deck-heading .deck-next-role { font-size:.75rem; }
+  .deck-table { padding-top:0; }
+  .deck-table .wheel { height:clamp(178px,33svh,290px); }
+  .deck-imprint { margin-top:0; gap:0; }
+}
+@media (max-height:620px) and (max-width:760px) {
+  .scene.deck { padding-block:60px 8px; }
+  .deck-heading h1 { font-size:1.95rem; }
+  .deck-heading #deck-help { line-height:1.45; }
+  .deck-heading .progress { margin-top:3px; }
+  .deck-table .wheel { height:162px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .deck-table[data-opening] .fan-card[aria-pressed=true] .card-back {
+    animation:deck-open-light .4s ease-out both;
+  }
+  @keyframes deck-open-light {
+    from { filter:brightness(1); }
+    to { filter:brightness(1.28); transform:translateY(-4px); }
+  }
+}
+
+/* A single sapphire instrument and its observation register. */
+body[data-stage="chart"] :is(.archive-frame,#sky,#sky-3d) { display:none; }
+body[data-stage="chart"] .observatory {
+  position:absolute; height:auto;
+  background:radial-gradient(ellipse at 28% 43%,#223645,#0d1824 56%,#08111a);
+}
+body[data-stage="chart"] .observatory::before {
+  background:url('./assets/astral-field.webp') center/cover; opacity:.12; mix-blend-mode:screen;
+}
+body[data-stage="chart"] .observatory::after { background:linear-gradient(105deg,transparent 35%,#0b141dda 78%); }
+.scene.journal {
+  display:grid; grid-template-columns:minmax(0,1.48fr) minmax(295px,.85fr);
+  grid-template-areas:"plate header" "plate selected" "plate next" "plate list" "notes list";
+  gap:14px clamp(36px,5vw,90px); align-content:center; align-items:start;
+  padding:clamp(76px,9vh,110px) max(4vw,calc((100vw - 1360px)/2)) 36px;
+  color:#e5ebeb; text-align:left;
+}
+.sky-register { grid-area:header; align-self:end; }
+.sky-register h1 { color:#f4f2e9; font-size:clamp(2rem,3.8vw,3.8rem); line-height:1.14; font-weight:400; }
+.journal .journal-switch { width:fit-content; border:0; gap:2px; margin:14px 0 6px; }
+.journal .journal-switch button { min-height:44px; padding:6px 14px; border:0; background:transparent; color:#b8c6d0; }
+.journal .journal-switch button[aria-pressed=true] { background:#c9d7db; color:#142631; border-radius:22px; }
+.journal time { font-variant-numeric:tabular-nums; color:#bfced4; font-size:.85rem; }
+.journal-spread { display:contents; }
+.journal-figure { grid-area:plate; width:100%; align-self:center; text-align:center; }
+.journal-figure > svg { max-width:710px; filter:drop-shadow(6px 14px 10px #05090f88); }
+.journal-figure p { color:#c6d2d7; margin-top:3px; }
+.sky-entry { grid-area:selected; display:flex; align-items:center; gap:15px; padding:14px 0 0; border-top:1px solid #6c82846b; }
+.sky-entry > svg { color:#cfb58c; }
+.sky-entry p { font-size:.79rem; color:#c2ced3; margin:0; }
+.sky-entry h2 { font-size:1.65rem; color:#f5e7cb; margin:1px 0; }
+.sky-entry h2 span { font:400 .92rem var(--sans); color:#cdd6d8; }
+.journal .chart-draw { grid-area:next; width:fit-content; justify-content:flex-start; gap:15px; min-height:44px;
+  padding:7px 17px; background:#cedcdb; color:#192b32; border:0; border-radius:3px; text-shadow:none; }
+.journal .chart-draw::before,.journal .chart-draw::after { content:none; }
+.journal .chart-draw:not(:disabled):hover { color:#0a1c25; background:#efe7d6; translate:none; }
+.journal-list { grid-area:list; width:100%; }
+.journal-list h2 { color:#d1dadd; margin:5px 0; font-size:1rem; }
+.journal-list button { border-radius:0; border-color:#73858f4f; color:#dbe3e6; padding-inline:6px; }
+.journal-list button[aria-pressed=true] { background:#263a48; border-radius:4px; }
+.journal .chart-footer { grid-area:notes; width:100%; margin:0 auto; justify-content:center; }
+.journal .chart-caption { color:#b6c4cb; font-size:.76rem; line-height:1.55; }
+.journal > :is([role=status],[role=alert]) { grid-column:1/-1; color:#f4dbab; }
+@media(max-width:760px) {
+  .scene.journal { grid-template-columns:minmax(0,1fr); grid-template-areas:"header" "plate" "selected" "next" "list" "notes";
+    gap:12px; align-content:start; padding:70px clamp(15px,5vw,30px) 28px; }
+  .sky-register h1 { font-size:clamp(1.95rem,8vw,2.65rem); }
+  .journal .journal-switch { margin:7px 0 3px; }
+  .journal-figure > svg { max-width:min(100%,46svh); }
+  .journal-figure p { font-size:.74rem; }
+  .sky-entry { padding-top:9px; }
+  .journal .chart-draw { width:100%; justify-content:space-between; }
+  .journal-list button { min-height:44px; }
+  .journal .chart-footer { margin-top:3px; }
+}
+@media (max-width:365px) and (max-height:620px) {
+  .scene.journal { padding-top:58px; gap:5px; }
+  .sky-register h1 { font-size:1.65rem; }
+  .journal .journal-switch { margin:2px 0; }
+  .journal-figure > svg { max-width:min(100%,40svh); }
+  .sky-entry { padding-top:4px; }
+  .sky-entry h2 { font-size:1.3rem; }
+}

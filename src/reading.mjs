@@ -2,7 +2,7 @@ import { ephemerisAt } from './ephemeris.mjs';
 import { dateInZone, resolveZonedTime } from './birth-time-zone.mjs';
 
 const dayMs = 86_400_000;
-const zodiac = '양자리 황소자리 쌍둥이자리 게자리 사자자리 처녀자리 천칭자리 전갈자리 사수자리 염소자리 물병자리 물고기자리'.split(' ');
+export const zodiac = '양자리 황소자리 쌍둥이자리 게자리 사자자리 처녀자리 천칭자리 전갈자리 사수자리 염소자리 물병자리 물고기자리'.split(' ');
 export const readingModes = /** @type {const} */ ({
   daily: {
     title: '오늘의 운세',
@@ -90,7 +90,7 @@ export function createNatalChart(birth, now = new Date()) {
     const latestSun = placement('태양', ephemerisAt(end).sun);
     if (natalSun.index !== latestSun.index) natalSun.sign = `${natalSun.sign} · ${latestSun.sign} 경계`;
   }
-  return { natalSun, natalMoon: unknown ? null : placement('달', moon), unknown };
+  return { observedFrom: start, observedUntil: unknown ? new Date(Math.min(nextDay - 1, now.getTime())) : start, natalSun, natalMoon: unknown ? null : placement('달', moon), unknown };
 }
 
 export function shuffleDeck(cards, random = Math.random) {

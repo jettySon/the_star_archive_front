@@ -23,7 +23,7 @@ const apiRoutes = [
   ['PUT', /^\/api\/v1\/fortune-draw-sessions\/[0-9a-f-]{36}\/selection$/i],
 ];
 
-async function forwardFortuneRequest(request, response, apiOrigin) {
+async function forwardFortuneRequest(request, response, apiOrigin, preview) {
   const signal = AbortSignal.timeout(20_000);
   const chunks = [];
   let size = 0;
@@ -52,7 +52,14 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, application/problem+json' },
       body: Buffer.concat(chunks),
     });
-    const body = Buffer.from(await upstream.arrayBuffer());
+    let body = Buffer.from(await upstream.arrayBuffer());
+    if (preview && upstream.ok && request.url === '/api/v1/fortune-readings') {
+      try {
+        const report = JSON.parse(body);
+        const ticket = preview.register(report);
+        if (ticket) body = Buffer.from(JSON.stringify({...report, localDailyTicket:ticket}));
+      } catch { /* Keep the original reading available. */ }
+    }
     response.writeHead(upstream.status, {
       'Content-Type': upstream.headers.get('content-type') ?? mime['.json'],
       'Cache-Control': 'no-store',
@@ -67,25 +74,35 @@ async function forwardFortuneRequest(request, response, apiOrigin) {
 export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null, guestOptions = {}) {
   const guestDaily=createGuestDaily(apiOrigin,{...guestOptions,compose:preview?.compose?.bind(preview),basic:preview?.basic});
   return createServer(async (request, response) => {
+    if (preview) {
+      const host = '127.0.0.1:' + request.socket.localPort;
+      if (request.socket.remoteAddress !== '127.0.0.1' || request.headers.host !== host ||
+          (request.headers.origin && request.headers.origin !== 'http://' + host)) {
+        response.writeHead(403).end(); return;
+      }
+      if (request.url === '/local/daily-prose') {
+        await preview.handle(request,response); return;
+      }
+    }
     if(request.url?.startsWith('/guest/daily/')){await guestDaily(request,response);return;}
     if (apiRoutes.some(([method, pattern]) => request.method === method && pattern.test(request.url ?? ''))) {
       if (request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
         response.writeHead(415).end();
         return;
       }
-      await forwardFortuneRequest(request, response, apiOrigin);
+      await forwardFortuneRequest(request, response, apiOrigin, preview);
       return;
     }
     const path = request.url?.split('?')[0];
     const file = path === '/' ? 'index.html' : path?.slice(1) ?? '';
-    const isPublic = /^(?:index\.html|styles\.css|src\/[a-z-]+\.mjs|assets\/(?:cards\.json|ephemeris\.bin|reading-font-licenses\.txt|[\w-]+\.(?:webp|woff2)|art\/[A-Z0-9]+\.webp))$/.test(file);
+    const isPublic = /^(?:index\.html|styles\.css|src\/[a-z-]+\.mjs|assets\/(?:cards\.json|annual-sky-2027\.json|ephemeris\.bin|reading-font-licenses\.txt|[\w-]+\.(?:webp|woff2)|art\/[A-Z0-9]+\.webp))$/.test(file);
     if (!['GET', 'HEAD'].includes(request.method) || !isPublic) {
       response.writeHead(404).end();
       return;
     }
     if (file === 'src/app.mjs') {
       try {
-        const script = await buildAppScript();
+        const script = (preview ? 'window.__localDailyProse=true;\n' : '') + await buildAppScript();
         response.writeHead(200, {
           'Content-Type': mime['.mjs'],
           'Content-Length': Buffer.byteLength(script),

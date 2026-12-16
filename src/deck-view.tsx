@@ -19,6 +19,7 @@ export function DeckView({ initialDraw, mode, operation, locked, onReshuffle, on
   onReshuffle?: () => Promise<boolean>;
   onReveal: (positions: number[], cards: Card[]) => void;
 }) {
+  const [openedAt] = useState(() => new Date());
   const [draw, setDraw] = useState(initialDraw);
   const [motionRequest, setMotionRequest] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -225,52 +226,61 @@ export function DeckView({ initialDraw, mode, operation, locked, onReshuffle, on
 
   return (
     <section className="scene deck" id="deck">
-      <h1 tabIndex={-1}>{mode.title}</h1>
-      <p className="subtle" id="deck-help">덱을 좌우로 움직여 마음이 가는 카드 {count}장을 골라보세요.</p>
-      <div id="wheel" className="wheel" ref={wheel} tabIndex={0} role="group" aria-label="78장 타로 덱"
-        aria-describedby="deck-help deck-keyboard-help" data-moving={busy ? '' : undefined}
-        onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-        onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}
-        onPointerLeave={() => { if (gesture.current && !gesture.current.moved) clearGesture(); }}>
-        <div className="deck-inlay" aria-hidden="true" />
-        {deck.map((card, index) => {
-          const chosen = selected.includes(card);
-          return (
-            <button key={index} ref={el => { cards.current[index] = el; }} type="button" className="fan-card"
-              data-index={index} data-front={front(index) ? '' : undefined} aria-hidden={!front(index)}
-              aria-label={`덱의 ${index + 1}번째 카드`} tabIndex={index === cursor ? 0 : -1}
-              aria-pressed={chosen} aria-disabled={operation.pending || locked || busy || (!chosen && full)}
-              onClick={event => choose(index, event.detail)}>
-              <CardBack />
+      <header className="deck-heading">
+        <time dateTime={openedAt.toISOString()}>{new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(openedAt).replaceAll('-', ' · ')}</time>
+        <h1 tabIndex={-1}>{mode.title}</h1>
+        <p className="subtle" id="deck-help">{full ? '선택을 마쳤어요. 아래의 달 봉인을 열어보세요.' : <>덱을 좌우로 움직여 마음이 가는 카드 {count}장을 골라보세요.</>}</p>
+        <p className="progress" id="progress" role="status">{count}장 중 {selected.length}장 선택</p>
+        {count > 1 && <p className="deck-next-role" aria-live="polite">
+          {full ? '모든 카드를 골랐어요.' : `다음 카드 · ${mode.roles[selected.length]}`}
+        </p>}
+      </header>
+      <div className="deck-table" data-opening={operation.pending && locked || undefined}>
+        <div className="deck-tools">
+          <button className="constellation-action" id="shuffle" type="button" aria-describedby="shuffle-help"
+            aria-disabled={operation.pending || locked || busy} onClick={reshuffle}>
+            <span aria-hidden="true">⟳</span> 다시 섞기
+          </button>
+        </div>
+        <div id="wheel" className="wheel" ref={wheel} tabIndex={0} role="group" aria-label="78장 타로 덱"
+          aria-describedby="deck-help deck-keyboard-help" data-moving={busy ? '' : undefined}
+          onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+          onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}
+          onPointerLeave={() => { if (gesture.current && !gesture.current.moved) clearGesture(); }}>
+          <div className="deck-inlay" aria-hidden="true" />
+          {deck.map((card, index) => {
+            const chosen = selected.includes(card);
+            return (
+              <button key={index} ref={el => { cards.current[index] = el; }} type="button" className="fan-card"
+                data-index={index} data-front={front(index) ? '' : undefined} aria-hidden={!front(index)}
+                aria-label={`덱의 ${index + 1}번째 카드`} tabIndex={index === cursor ? 0 : -1}
+                aria-pressed={chosen} aria-disabled={operation.pending || locked || busy || (!chosen && full)}
+                onClick={event => choose(index, event.detail)}>
+                <CardBack />
+              </button>
+            );
+          })}
+        </div>
+        <p id="deck-keyboard-help" className="visually-hidden">방향키로 덱을 돌리고 Enter로 카드를 선택하세요.</p>
+        <p id="shuffle-help" className="visually-hidden">다시 섞으면 선택한 카드가 초기화됩니다.</p>
+        <p id="shuffle-status" className="visually-hidden" role="status">{announcement}</p>
+        <div className="deck-imprint">
+          <div id="slots" className="slots" aria-hidden="true">
+            {Array.from({ length: count }, (_, index) => (
+              <span key={index} className={selected[index] ? 'slot occupied' : 'slot'}>{index + 1}</span>
+            ))}
+          </div>
+          <div className="deck-controls">
+            <button className="constellation-action constellation-action--primary" id="reveal" type="button"
+              disabled={operation.pending || busy || !full}
+              onClick={() => { if (!motion.current && full) onReveal(selected.map(card => deck.indexOf(card) + 1), selected); }}>
+              {locked && operation.error ? '해석 다시 요청' : '선택한 카드 열기'}
             </button>
-          );
-        })}
+          </div>
+        </div>
+        {operation.pending && <p className="fortune-feedback" role="status">{locked ? '해석을 불러오는 중이에요.' : '덱을 다시 섞는 중이에요.'}</p>}
+        {operation.error && <p className="fortune-feedback" role="alert">{operation.error}</p>}
       </div>
-      <p id="deck-keyboard-help" className="visually-hidden">방향키로 덱을 돌리고 Enter로 카드를 선택하세요.</p>
-      <p id="shuffle-help" className="visually-hidden">다시 섞으면 선택한 카드가 초기화됩니다.</p>
-      <p id="shuffle-status" className="visually-hidden" role="status">{announcement}</p>
-      <div id="slots" className="slots" aria-hidden="true">
-        {Array.from({ length: count }, (_, index) => (
-          <span key={index} className={selected[index] ? 'slot occupied' : 'slot'}>{selected[index] ? '✦' : index + 1}</span>
-        ))}
-      </div>
-      <p className="progress" id="progress" role="status">{count}장 중 {selected.length}장 선택</p>
-      {count > 1 && <p className="deck-next-role" aria-live="polite">
-        {full ? '모든 카드를 골랐어요.' : `다음 카드 · ${mode.roles[selected.length]}`}
-      </p>}
-      <div className="deck-controls">
-        <button className="constellation-action" id="shuffle" type="button" aria-describedby="shuffle-help"
-          aria-disabled={operation.pending || locked || busy} onClick={reshuffle}>
-          다시 섞기
-        </button>
-        <button className="constellation-action constellation-action--primary" id="reveal" type="button"
-          disabled={operation.pending || busy || !full}
-          onClick={() => { if (!motion.current && full) onReveal(selected.map(card => deck.indexOf(card) + 1), selected); }}>
-          {locked && operation.error ? '해석 다시 요청' : '선택한 카드 열기'}
-        </button>
-      </div>
-      {operation.pending && <p className="fortune-feedback" role="status">{locked ? '해석을 불러오는 중이에요.' : '덱을 다시 섞는 중이에요.'}</p>}
-      {operation.error && <p className="fortune-feedback" role="alert">{operation.error}</p>}
     </section>
   );
 }

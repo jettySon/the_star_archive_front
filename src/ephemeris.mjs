@@ -51,6 +51,17 @@ const jplVisibleElements = [
   ]],
 ];
 
+const outerElements = [
+  ['uranus', '천왕성', [
+    [19.18916464, -.00196176], [.04725744, -.00004397], [.77263783, -.00242939],
+    [313.23810451, 428.48202785], [170.95427630, .40805281], [74.01692503, .04240589],
+  ]],
+  ['neptune', '해왕성', [
+    [30.06992276, .00026291], [.00859048, .00005105], [1.77004347, .00035372],
+    [-55.12002969, 218.45945325], [44.96476227, -.32241464], [131.78422574, -.00508664],
+  ]],
+];
+
 function ephCentury(instant) {
   return (instant.getTime() - j2000Epoch + 69_184) / (ephemerisDayMs * 36525);
 }
@@ -123,13 +134,14 @@ function jplSun(instant, century, moon) {
   return vectorPosition(sunVector, 'jpl-elements');
 }
 
-export function currentPlanets(instant, sun = ephemerisAt(instant).sun) {
+export function currentPlanets(instant, sun = ephemerisAt(instant).sun, includeOuter = false) {
   const year = instant.getUTCFullYear();
   if (!(year >= 1800 && year <= 2050)) return [];
   const century = ephCentury(instant);
   const referenceSun = Number.isFinite(sun.distance) ? sun : jplSun(instant, century, modeledMoon(instant));
   const earthToSun = polarVector(referenceSun.longitude, referenceSun.latitude, referenceSun.distance);
-  return jplVisibleElements.map(([id, body, table]) => {
+  const elements = includeOuter ? [...jplVisibleElements, ...outerElements] : jplVisibleElements;
+  return elements.map(([id, body, table]) => {
     const vector = jplHeliocentric(table, century).map((value, axisIndex) => value * astronomicalUnitKm + earthToSun[axisIndex]);
     return { id, body, ...vectorPosition(vector, 'jpl-elements') };
   });

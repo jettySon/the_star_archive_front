@@ -26,6 +26,7 @@ export async function buildPreview() {
   const assets = [
     'astral-field.webp', 'sun.webp', 'moon.webp', 'archive-paper.webp', 'archive-leather.webp',
     'study-plate.webp', 'study-plate-mobile.webp', 'sapphire-setting.webp', 'reading-night-sky.webp',
+    'moonlit-desk.webp', 'deck-wax.webp', 'deck-diphylleia.woff2', 'deck-hahmlet.woff2',
     'reading-card-frame.webp', 'reading-title-ko.woff2', 'reading-title-year.woff2',
   ];
   const [html, css, deck, assetFiles, script, fontLicenses, ephemeris] = await Promise.all([

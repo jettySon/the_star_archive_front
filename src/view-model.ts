@@ -25,6 +25,8 @@ export type RevealedCard = { cardId: string; position: number; orientation: 'UPR
 export type FortuneReport = {
   readingId: string;
   fortuneType: string;
+  versions?: { knowledge: string; knowledgeSha256: string; templates: string };
+  celestial?: { natal: {body: string; sign: string; provenance: string}[] };
   summary: FortunePassage;
   synthesis: FortunePassage;
   cards: {

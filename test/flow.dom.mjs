@@ -375,7 +375,7 @@ test('custom birth pickers submit a valid leap date and exact minute as ISO valu
   await updateScreen();
   assert.equal(id('birth-dialog').open, false);
   assert.equal(id('chart').hidden, false);
-  assert.match(id('chart-legend').firstElementChild.textContent, /달 ·/);
+  assert.ok(id('chart').querySelector('[aria-label=달]'));
 });
 
 test('the Earth-centered sky includes constellations below the former city horizon', t => {
@@ -447,12 +447,15 @@ test('live sky lets users inspect one body at a time', t => {
 test('known birth time reaches single-card reading through keyboard navigation', async t => {
   const window = openApp(t);
   const id = await fillBirth(window, true);
-  assert.match(id('chart-legend').textContent, /달 ·/);
-  assert.equal(id('natal-plate-date').dateTime, '1997-04-12T15:40');
-  assert.match(id('natal-plate-bodies').textContent, /태양 · 양자리/);
-  assert.match(id('today-plate-bodies').textContent, /태양 ·/);
-  assert.equal(id('natal-plate-story'), null);
-  assert.ok(id('today-plate-date'));
+  assert.equal(id('chart').querySelector('time').dateTime, '1997-04-12T15:40');
+  assert.match(id('chart').querySelector('.journal-list').textContent, /태양양자리/);
+  id('chart').querySelector('[aria-label=토성]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await updateScreen();
+  assert.equal(id('chart').querySelector('[aria-label=토성]').getAttribute('aria-pressed'), 'true');
+  id('chart').querySelector('.journal-switch button:last-child').click();
+  await updateScreen();
+  assert.match(id('chart').querySelector('time').textContent, /KST/);
+  assert.ok(id('chart').querySelector('[aria-label=해왕성]'));
   assert.equal(id('chart').querySelector('.chart-draw').textContent.trim(), '카드 1장 뽑기');
   id('chart').querySelector('.chart-draw').click();
   await updateScreen();
@@ -488,13 +491,13 @@ test('the annual forecast omits today and supports three-card drag navigation an
     window.matchMedia = () => ({ matches: true, addEventListener() {} });
   });
   const id = await fillBirth(window, false, 'annual');
-  assert.doesNotMatch(id('chart-legend').firstElementChild.textContent, /달 ·/);
-  assert.equal(id('today-plate-date'), null);
+  assert.match(id('chart').querySelector('.journal-list').textContent, /달시각 미상/);
+  assert.equal(id('chart').querySelectorAll('.journal-switch button').length, 1);
   assert.equal(id('chart').querySelector('.chart-draw').textContent.trim(), '카드 3장 뽑기');
   id('chart').querySelector('.chart-draw').click();
   await updateScreen();
   const wheel = id('wheel');
-  assert.deepEqual([...window.document.querySelectorAll('.deck-controls button')].map(button => button.id), ['shuffle', 'reveal']);
+  assert.deepEqual([...window.document.querySelectorAll('.deck-tools > #shuffle, .deck-controls > #reveal')].map(button => button.id), ['shuffle', 'reveal']);
   wheel.setPointerCapture = () => {};
   function drag(type, x) {
     wheel.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: x }));
@@ -551,8 +554,8 @@ test('the life forecast presents all five roles and starts with a clean deck aft
   });
   const id = await fillBirth(window, true, 'life');
   assert.equal(id('chart-heading').textContent, '내 운세 총합');
-  assert.equal(id('chart-legend').children.length, 1);
-  assert.match(id('natal-plate-bodies').textContent, /달 ·/);
+  assert.equal(id('chart').querySelectorAll('.journal-figure > svg').length, 1);
+  assert.ok(id('chart').querySelector('[aria-label=달]'));
   id('chart').querySelector('.chart-draw').click();
   await updateScreen();
   const cards = [...id('wheel').querySelectorAll('.fan-card[data-front]')];
@@ -578,7 +581,7 @@ test('the life forecast presents all five roles and starts with a clean deck aft
   await updateScreen();
   assert.equal(id('birth').hidden, false);
   await fillBirth(window, true, 'life');
-  assert.equal(id('chart-legend').children.length, 1);
+  assert.equal(id('chart').querySelectorAll('.journal-figure > svg').length, 1);
   id('chart').querySelector('.chart-draw').click();
   await updateScreen();
   assert.equal(id('progress').textContent, '5장 중 0장 선택');
