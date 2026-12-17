@@ -17,7 +17,7 @@ function selectEdition(n){
   if(location.hash || edition)history.replaceState(null,'','#'+editionIds[edition]);
   app.replaceChildren();
   syncLinks(edition);
-  document.title='천체활판 · '+editions[edition].name;
+  document.title='별도서관 · '+editions[edition].name;
   show('home');
 }
 function snapshot(){
@@ -26,7 +26,7 @@ function snapshot(){
   return {
     index:edition, name:state.name, birth:state.date, year:String(recommendedYear()),
     date:day(), shadow:terminator(now), moon:phases[now.index]+' · '+(now.light*100).toFixed(1)+'%',
-    letters:saved?['titles/read','titles/page']:e.letters,
+    letters:saved?['again','card']:e.letters,
     title:saved?'오늘이 남긴 한 장.':e.title.join(' ')+'.',
     deck:saved?state.name+' 님이 뽑은 카드, '+cards[saved.card][0]+'.':
       personal?state.name+' 님의 '+zodiac[sign(state.date)]+'자리.':e.deck,
@@ -43,5 +43,18 @@ function enter(question){
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
 window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter,historyList,
-  profile:()=>profile('home'),sky:()=>{selectEdition(0);show('sky')},
+  signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
+  readerTime:()=>state.readerTime||'',
+  openSky(name,date,time){
+    state.name=name;
+    state.date=date;
+    state.readerTime=time;
+    show('sky');
+  },
+  cards:()=>show('tarot'),profile:()=>profile('home'),sky:(index=0)=>{selectEdition(index);show('sky')},
+  saveSpread(record){
+    if(!state.date||![1,2].includes(edition))return;
+    state.log.unshift({name:state.name,date:state.date,time:state.readerTime,kind:edition,
+      day:day(),year:record.year,spread:record});
+  },
   sync:()=>selectEdition(editionFromLocation())};

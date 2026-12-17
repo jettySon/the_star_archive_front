@@ -35,7 +35,8 @@ nav,.mock{gap:clamp(24px,3vw,60px)}nav button,.mock button{display:inline-flex;a
 @media(max-width:480px){.dialogue .plate{font-size:clamp(13px,4vw,18px);min-height:45px}.poster .row .plate{min-height:40px;font-size:12px}.plate.p1 .nib{width:14%}.navbtn{font-size:13px}.book .bar .nib{width:32px}.rail{bottom:3%}.book .bar{gap:12px}}
 @media(min-width:761px) and (max-width:900px){.poster .row .plate{font-size:12px;min-height:44px}.poster .row .nib{display:none}.core .plate{width:80%}}
 @media(prefers-reduced-motion:reduce){.glyph,.nib,.plate{transition:none}.plate:hover,button:hover .nib,.brand:hover .glyph{transform:none;translate:none}}
-@font-face{font-family:PressKR;src:url(assets/PressKR.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:PressKR;src:url(assets/ArchiveSerif-Regular.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:PressKR;src:url(assets/ArchiveSerif-Bold.woff2) format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:PressType;src:url(assets/PressType.woff2) format('woff2');font-weight:600;font-display:swap}
 :root{--back:url(assets/back.jpg);--fingers:url(assets/fingers.jpg);--pad:4vw;--paper:#faebd4}
 [data-type="0"]{--ko:PressKR,'Nanum Myeongjo',AppleMyungjo,Batang,serif;--en:'Bodoni 72',Georgia,serif}

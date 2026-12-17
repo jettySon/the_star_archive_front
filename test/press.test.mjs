@@ -19,6 +19,36 @@ test('React press preview and all assets are served through the limited public r
   assert.ok(page.body.length<1000000);
   const urls=new Set(Array.from(page.body.matchAll(/\.\/(press-assets\/[\w./-]+)/g),m=>'/'+m[1]));
   assert.ok(urls.size>30);
+  for(const title of ['my','heavens','sky','card','again','cycle','orbit','stars','portrait','compose','constellation','fortuna','send','letter','brand','bookmark','one-card','library']){
+    const url='/press-assets/titles/'+title+'.svg';
+    assert.ok(urls.has(url),url);
+  }
+  for(const weight of ['Regular','Bold']){
+    const url='/press-assets/ArchiveSerif-'+weight+'.woff2';
+    assert.ok(urls.has(url),url);
+    assert.ok(page.body.includes('url(.'+url+')'));
+  }
+  for(const key of ['natal-arrow','natal-button','natal-calendar','natal-watch','bookmark','one-card','library','my-star-archive','my-star-archive-light','favicon'])assert.ok(urls.has('/press-assets/press/'+key+'.svg'));
+  for(const mark of ['a','b','c','d','e','f','g']){
+    for(const suffix of ['','-light','-icon']){
+      assert.ok(urls.has('/press-assets/press/msa-'+mark+suffix+'.svg'));
+    }
+  }
+  for(const suffix of ['1','2','3','1-light','2-light','3-light','-icon','-symbol']){
+    assert.ok(urls.has('/press-assets/press/msa-f2'+suffix+'.svg'));
+  }
+  for(const key of ['wide','wide-light','stack','stack-light','16','32']){
+    assert.ok(urls.has('/press-assets/press/observatory-'+key+'.svg'));
+  }
+  for(let digit=0;digit<10;digit++)assert.ok(urls.has('/press-assets/titles/year-'+digit+'.svg'));
+  for(const name of ['natal-zodiac','luna-natal','nocturne','atlas-pass','fortuna-atlas','fortuna-tag','fortuna-loan','fortuna-woven','fortuna-book','palm','crescent','pass','quill','cameo','sun-dial','sol-pass','cloud','armillary','moon','jupiter','earth','saturn','mars','stationery','envelope','moon-seal']){
+    assert.ok(urls.has('/press-assets/press/'+name+'.webp'),name);
+  }
+  assert.match(page.body,/나를 이루는/);
+  assert.match(page.body,/data-plate=atlas/);
+  assert.match(page.body,/url\(\.\/press-assets\/press\/atlas-pass\.webp\)/);
+  assert.doesNotMatch(page.body,/다섯 장 모두 펼치기|나라는 책의/);
+  assert.doesNotMatch(page.body,/press\/(arcana|almanac|wax|fortuna-leaves)\.webp/);
   for(const url of urls){
     const file=await route(url);
     assert.equal(file.status,200,url);

@@ -16,8 +16,18 @@ export async function buildPress({offline=true}={}){
   const files=await readdir(new URL('assets/',root),{recursive:true});
   const assets={};
   for(const file of files.sort()){
+    // Keep the superseded illustrations and brush proofs out of the downloadable edition.
+    if(['PressKR.woff2','press/arcana.webp','press/almanac.webp','press/wax.webp','press/fortuna-leaves.webp'].includes(file) || (file.startsWith('titles/') && file.endsWith('.webp')))continue;
     const type=mime[extname(file)];
     if(type)assets[file]=!offline?'./press-assets/'+file:'data:'+type+';base64,'+(await readFile(new URL('assets/'+file,root))).toString('base64');
+  }
+  // The local preview fetches only the chosen face. Embed the same plates for file:// builds.
+  if(offline){
+    const deck=JSON.parse(await read('../../assets/cards.json'));
+    for(const {id} of deck){
+      const file='art/'+id+'.webp';
+      assets[file]='data:image/webp;base64,'+(await readFile(new URL('../../assets/'+file,root))).toString('base64');
+    }
   }
   const [template,sky,app,styles,scripts]=await Promise.all([
     read('template.html'),bundle('sky.ts','pressSky'),bundle('main.tsx'),

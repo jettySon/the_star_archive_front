@@ -1,88 +1,305 @@
+import {ReportCoverProof} from './ReportCoverProof';
+import deck from '../../assets/cards.json';
+import {sampleSpread} from './report.mjs';
+import {SpreadEdition,type SpreadRecord} from './SpreadEdition';
+import {Observatory} from './Observatory';
+import {DrawEdition,DrawProof} from './DrawProof';
+import {buttonProof} from './NatalAction';
+import {ReaderProof,readerDesign} from './ReaderProof';
+import {BookmarkButton} from './Bookmark';
+import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
+import {directionLabel,shuffleDeck} from './draw-deck.mjs';
+import {cardNote} from './reversed-notes.mjs';
 import {questionPolicy} from '../question-policy.mjs';
 
 type Cover={index:number;name:string;birth:string;year:string;date:string;shadow:string;moon:string;
   letters:string[];title:string;deck:string;caption:string;postmark:string};
 declare global {
   interface Window {
-    press:{snapshot:()=>Cover;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[]}[];
+    press:{snapshot:()=>Cover;
+      signFor:(d:string)=>{id:number;label:string};
+      openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[]}[];
       asset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
       selectEdition:(index:number)=>void;enter:(question:string)=>void;
-      profile:()=>void;historyList:()=>void;sync:()=>void;sky:()=>void};
+      profile:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;cards:()=>void;saveSpread:(record:SpreadRecord)=>void};
   }
 }
-const api=window.press;
+// The original poster and letter run in the classic script on the same page.
+const api=Object.assign(window.press,{shuffleDeck,directionLabel,cardNote});
 const {asset,editions}=api;
-function Brand(){
-  return <><img className="publisher" src={asset('press/orbit.webp')} alt=""/>
-    <div><img src={asset('wordmark.svg')} alt="천체활판"/><img src={asset('press/name.svg')} alt="Celestial Press"/></div></>;
+const brands=[
+  {key:'brand',name:'천체활판',en:'Celestial Press',domain:'celestialpress.kr',
+    line:'오늘의 하늘을 한 장에 찍다.',note:'판화와 활판으로 만든 운세를 한 호씩 발행한다는 뜻이에요. 달과 펜촉 옆에 제목과 같은 획으로 이름을 새겼어요.'},
+  {key:'bookmark',name:'별갈피',en:'Byeolgalpi',domain:'byeolgalpi.kr',
+    line:'별과 카드로 마음의 갈피를 찾다.',note:'갈피를 잡고 싶은 날의 질문과 다시 펼쳐 보는 책갈피를 함께 담았어요. 별의 궤도가 검은 책갈피를 감싸요.'},
+  {key:'one-card',name:'별 한 장',en:'A Star in Hand',domain:'byeolhanjang.kr',
+    line:'오늘의 별을 한 장 뽑아 보세요.',note:'하늘을 읽고 카드를 고르는 첫 순간에서 따온 이름이에요. 달과 별을 담은 카드 두 장을 살짝 포개 놓았어요.'},
+  {key:'library',name:'별도서관',en:'My Star Archive',domain:'mystararchive.com',
+    line:'태어난 날부터 오늘까지, 나의 하늘을 읽다.',note:'날마다 읽은 운세가 나만의 기록으로 쌓여요. 펼친 책의 펜촉 위로 초승달과 붉은 별이 떠올라요.'},
+];
+const params=new URLSearchParams(location.search);
+const bindingProof=['ink','tag','woven','loan'].includes(params.get('binding')??'');
+const selectedBrand=brands.find(b=>b.key===params.get('logo'))??brands.find(b=>b.key==='library')!;
+const englishMarks=[
+  {id:'a',title:'Ex Libris',note:'책 위에 떠오른 별을 타원형 장서표에 새겼어요. 소장용 포스터와 카드에 잘 어울려요.'},
+  {id:'b',title:'Celestial Monogram',note:'M·S·A를 포개고 두 별을 세로로 이었어요. 작은 아이콘에서는 M과 별만 남겼어요.'},
+  {id:'c',title:'The Observatory',note:'펼친 책 위에 천문대의 돔을 얹었어요. 한 줄로 읽히는 이름과 둥근 실루엣이 특징이에요.'},
+  {id:'d',title:'Editorial',note:'기울인 My와 두 별이 제호 위에 놓여요. 네 안 중 영문 이름이 가장 크게 읽혀요.'},
+];
+const refinedMarks=[
+  {id:'e',title:'Celestial Editorial',note:'별을 품은 A와 길게 뻗은 R로 고전 천문도감의 제호를 그렸어요.'},
+  {id:'f',title:'The Astral Library',note:'책장이 천문대의 아치로 이어지고, 열린 돔 사이로 붉은 별이 보여요.'},
+  {id:'g',title:"The Astronomer’s Seal",note:'토성의 고리와 눈금을 장서인에 담았어요. 카드 뒷면과 소장용 포스터에 어울려요.'},
+];
+const signatureMarks=[
+  {id:'f21',title:'Refined Classic',note:'둥근 세리프와 가는 돔 골조'},
+  {id:'f22',title:'Celestial Luxury',note:'초승달 모양의 돔과 길게 흐르는 R'},
+  {id:'f23',title:'Editorial Signature',note:'작게 새긴 MY와 여백이 넓은 제호'},
+];
+function SignatureProof(){
+  const [dark,setDark]=useState(false);
+  return <main className="brand-proof signature-proof" data-dark={dark}>
+    <div className="proof-top">
+      <span>MY STAR ARCHIVE　/　F–2</span>
+      <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 표지':'어두운 표지'}</button>
+    </div>
+    <div className="signature-list">{signatureMarks.map(({id,title,note},i)=>{
+      const href='?mark='+id+(dark?'#oracle':'#daily');
+      const src=asset('press/msa-'+id+(dark?'-light':'')+'.svg');
+      return <div className="signature-row" key={id}>
+        <div className="signature-info">
+          <small>F–2.{i+1}</small><h2>{title}</h2><p>{note}</p>
+          <a href={href}>표지에서 보기　↗</a>
+        </div>
+        <a className="signature-sample" href={href} aria-label={title+' 표지 미리보기'}><img src={src} alt="My Star Archive"/></a>
+        <div className="signature-sizes">
+          <small>DESKTOP · 260 PX</small><img width="260" src={src} alt="데스크톱"/>
+          <small>MOBILE · 154 PX</small><img width="154" src={src} alt="모바일"/>
+        </div>
+        <div className="signature-mono">{[false,true].map(reverse=>
+          <div key={String(reverse)}><img src={src} alt={reverse?'흰색 로고':'검정 로고'}/></div>)}</div>
+      </div>;
+    })}</div>
+    <aside>
+      <div className="signature-icons">FAVICON
+        <img width="16" height="16" src={asset('press/msa-f2-icon.svg')} alt="16픽셀 아이콘"/>16 px
+        <img width="32" height="32" src={asset('press/msa-f2-symbol.svg')} alt="32픽셀 아이콘"/>32 px
+      </div>
+      <a href="?view=atelier">이전 시안 E — G　↗</a>
+    </aside>
+  </main>;
+}
+const mark=[...englishMarks,...refinedMarks,...signatureMarks].find(item=>item.id===params.get('mark'));
+function EnglishLogo({id}:{id:string}){
+  return <span data-series={id.startsWith("f2")?"signature":undefined} className="signature archive-logo english-logo" role="img" aria-label="My Star Archive">
+    <img src={asset('press/msa-'+id+'.svg')} alt=""/>
+    <img src={asset('press/msa-'+id+'-light.svg')} alt=""/>
+  </span>;
+}
+function EnglishProof(){
+  const refined=params.get('view')==='atelier';
+  const options=refined?refinedMarks:englishMarks;
+  const [dark,setDark]=useState(false);
+  return <main className="brand-proof english-proof" data-refined={refined} data-dark={dark}>
+    <div className="proof-top">
+      <span>MY STAR ARCHIVE　/　{refined?'E — G':'A — D'}</span>
+      <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 표지':'어두운 표지'}</button>
+    </div>
+    <section aria-label="영문 로고 비교">{options.map(({id,title,note})=>{
+      const href='?mark='+id+(dark?'#oracle':'#daily');
+      return <article key={id}>
+        <div className="proof-index"><span>{id.toUpperCase()}　/　{title}</span>
+          <img src={asset('press/msa-'+id+'-icon.svg')} width="30" height="30" alt="아이콘"/>
+        </div>
+        <a className="identity" href={href} aria-label={title+' 표지 미리보기'}><EnglishLogo id={id}/></a>
+        <p>{note}</p>
+        <a href={href}>실제 표지에서 보기　↗</a>
+      </article>;
+    })}</section>
+    <aside><a href={refined?'?view=english':'?view=atelier'}>{refined?'A — D　초기 시안':'E — G　새 시안'}　↗</a></aside>
+  </main>;
 }
 
-function Eclipse(){
-  return <div className="landscape" aria-hidden="true"><div className="eclipse">
-    <div className="crater"/><div className="corona"/>
-    <svg id="measure" viewBox="0 0 800 500" fill="none">
-      <path d="M346 392.5A269 269 0 0 1 648.62 -1.84" className="orbit"/>
-      <path d="M342.57 394.5A273 273 0 0 1 649.66 -5.7" className="orbit outer"/>
-      {Array.from({length:91},(_,i)=>{
-        const angle=i*1.5-30,a=angle*Math.PI/180;
-        return <g key={i}>
-          <path transform={'rotate('+angle+' 579 258)'} d={'M295 258h'+(i%10===0?15:i%5===0?9:4)} style={{animationDelay:i*9+260+'ms'}}/>
-          {i%10===0&&angle>=0&&angle<=45&&<text x={579-301*Math.cos(a)} y={261-301*Math.sin(a)}>{angle}°</text>}
-        </g>
-      })}
-    </svg><div className="ridge"/>
-  </div></div>;
+const useOfficialLogo=!mark && !params.has('logo') && (!params.has('view')||params.get('view')==='observatory'||params.get('view')==='cards');
+function ObservatoryLogo(){
+  return <span className="signature observatory" role="img" aria-label="My Star Archive">
+    {['wide','stack'].map(layout=>
+      <span key={layout} className={'archive-logo observatory-'+layout}>
+        <img src={asset('press/observatory-'+layout+'.svg')} alt=""/>
+        <img src={asset('press/observatory-'+layout+'-light.svg')} alt=""/>
+      </span>
+    )}
+  </span>;
 }
-function Engraving({index,year}:Cover){
-  return <div id="folioArt" aria-hidden="true">
-    {index===1&&<div className="yearType"><b>{year.slice(0,2)}</b><b>{year.slice(2)}</b></div>}
-    <div className="celestial">
-      <img id="engraving" src={asset(editions[index].art+'.webp')} alt="" draggable={false}/>
-      {index===2&&<svg viewBox="0 0 500 500" fill="none" className="dial">
-        <g className="graduations" stroke="currentColor">
-          <circle cx="250" cy="250" r="242" strokeWidth=".6"/>
-          <circle cx="250" cy="250" r="238" strokeWidth="4" strokeDasharray=".75 3.4"/>
-          <circle cx="250" cy="250" r="230" strokeWidth=".45"/>
-          {Array.from({length:60},(_,i)=><path key={i} transform={'rotate('+i*6+' 250 250)'} d={'M250 8v'+(i%5?8:20)}/>)}
-        </g>
-        <g className="satellites" stroke="currentColor" strokeWidth=".8">
-          <ellipse cx="250" cy="250" rx="248" ry="172" strokeDasharray="2 4"/>
-          <circle cx="2" cy="250" r="4" fill="currentColor"/>
-          <path d="M498 241l2 7 6 2-6 2-2 7-2-7-7-2 7-2Z" fill="currentColor"/>
-        </g>
-      </svg>}
+
+function Brand({brand=selectedBrand}:{brand?:typeof selectedBrand}){
+  if(useOfficialLogo)return <ObservatoryLogo/>;
+  if(mark && !params.has('view'))return <EnglishLogo id={mark.id}/>;
+  if(brand.key==='library')return <span className="signature archive-logo" role="img" aria-label="별도서관 · My Star Archive">
+    <img src={asset('press/my-star-archive.svg')} alt=""/>
+    <img src={asset('press/my-star-archive-light.svg')} alt=""/>
+  </span>;
+  const original=brand.key==='brand';
+  return <span className="signature" data-mark={brand.key}>
+    {original?<span className="publisher" aria-hidden="true"/>:
+      <img className="emblem" src={asset('press/'+brand.key+'.svg')} alt=""/>}
+    <span className="wordmark">
+      <img src={asset('titles/'+brand.key+'.svg')} alt={brand.name}/>
+      {original?<img src={asset('press/name.svg')} alt={brand.en}/>:
+        <svg viewBox="0 0 200 18" role="img" aria-label={brand.en}>
+          <text x="2" y="15" textLength="196" lengthAdjust="spacing">{brand.en.toUpperCase()}</text>
+        </svg>}
+    </span>
+  </span>;
+}
+
+function BrandProof(){
+  const [dark,setDark]=useState(false);
+  const [status,setStatus]=useState('웹폰트 확인 중');
+  useEffect(()=>{
+    if(!document.fonts){setStatus('웹폰트 상태 확인 불가');return}
+    Promise.all([400,700].map(weight=>document.fonts.load(weight+' 16px PressKR','천체활판 별갈피')))
+      .then(fonts=>setStatus(fonts.every(list=>list.length>0)?'나눔명조 웹폰트 적용 · 보통 / 굵게':'대체 글꼴 사용 중'))
+      .catch(()=>setStatus('웹폰트를 불러오지 못했어요.'));
+  },[]);
+  return <main className="brand-proof" data-dark={dark}>
+    <div className="proof-top">
+      <span>MY STAR ARCHIVE　 /　 01 — 04</span>
+      <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 종이':'어두운 종이'}</button>
     </div>
+    <section aria-label="서비스 이름과 로고 후보">{brands.map((brand,i)=>
+      <article key={brand.key}>
+        <div className="proof-index"><span>{'ABCD'[i]}　/　{brand.name}</span><span>{brand.domain}</span></div>
+        <a className="identity" href={'?logo='+brand.key+'#daily'} aria-label={brand.name+' 표지 미리보기'}>
+          <Brand brand={brand}/>
+        </a>
+        <h2>{brand.line}</h2>
+        <p>{brand.note}</p>
+        <a href={'?logo='+brand.key+'#daily'}>실제 표지에서 보기　↗</a>
+      </article>
+    )}</section>
+    <aside><span role="status">{status}</span><span>별도서관　/　mystararchive.com</span></aside>
+  </main>;
+}
+
+function Arcana({date,moon,caption,open}:{date:string;moon:string;caption:string;open:()=>void}){
+  return <>
+    <div className="issue">
+      <b>오늘의 운세</b>
+      <time dateTime={date}>{new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})}</time>
+      <span><i className="lunar"><i/></i>{moon}</span>
+    </div>
+    <svg className="script" viewBox="0 0 1200 300" aria-hidden="true">
+      <text x="20" y="257" textLength="1130" lengthAdjust="spacingAndGlyphs">Arcana</text>
+    </svg>
+    <div className="tableau">
+      <div className="solar"/>
+      <svg className="orbits" viewBox="0 0 1120 941" fill="none" aria-hidden="true">
+        <g stroke="#563417" strokeWidth=".9">
+          <ellipse cx="850" cy="338" rx="375" ry="74" transform="rotate(-5 850 338)"/>
+          <ellipse cx="850" cy="373" rx="315" ry="155" transform="rotate(-27 850 373)" strokeDasharray="3 5"/>
+          <circle cx="850" cy="357" r="322" strokeDasharray="2 6"/>
+          <path d="M850 0V756" strokeDasharray="3 5"/>
+        </g>
+        {[36,745].map(y=><path key={y} transform={'translate(850 '+y+')'} d="M0 -32L5 -5 27 0 5 5 0 32 -5 5 -27 0 -5 -5Z" fill="#a87838"/>)}
+      </svg>
+      <img className="offering" alt="" draggable={false} src={asset('press/palm.webp')}/>
+      <span className="contact" aria-hidden="true"/>
+      <button className="arc-card" aria-label={caption+' · 카드'} onClick={open}>
+        <img className="arc-face" alt="" draggable={false} src={asset('press/crescent.webp')}/>
+      </button>
+    </div>
+  </>;
+}
+function Almanac({year}:{year:string}){
+  return <div className="almanac" role="img" aria-label={year+'년 황도 12궁'}>
+    {[...year].map((digit,i)=>i===1&&digit==='0'?
+      <div className="zodiac" key={i}>
+        <img src={asset('press/sun-dial.webp')} alt=""/>
+        <svg viewBox="0 0 500 500">
+          <circle cx="250" cy="250" r="246" fill="none" stroke="currentColor"/>
+          <circle cx="250" cy="250" r="240" fill="none" stroke="currentColor" strokeDasharray="1 3.19" />
+          {[...'♈♉♊♋♌♍♎♏♐♑♒♓'].map((sign,n)=>
+            <g key={sign} transform={`rotate(${n*30} 250 250)`}>
+              <text x="250" y="34" textAnchor="middle" fontSize="25" fill="currentColor">{sign+'\uFE0E'}</text>
+              <path d="M250 10l3 12-3 12-3-12Z" transform="rotate(15 250 250)" fill="currentColor"/>
+            </g>)}
+        </svg>
+      </div>:<img className="figure" key={i} src={asset('titles/year-'+digit+'.svg')} alt=""/>)}
+    <svg className="ecliptic" viewBox="0 0 1200 420" preserveAspectRatio="none">
+      <g transform="rotate(-9 600 210)" stroke="#572914" fill="none">
+        <ellipse cx="600" cy="210" rx="660" ry="113" />
+        <ellipse cx="600" cy="210" rx="660" ry="120" strokeDasharray="1 5"/>
+        {[168,845,1060].map(x=><path key={x} fill="#33180f" transform={`translate(${x} ${210-113*Math.sqrt(1-((x-600)/660)**2)})`} d="M0 -22Q2 -1 16 0Q1 1 0 22Q-2 1 -16 0Q-1 -1 0 -22"/>)}
+      </g>
+    </svg>
   </div>;
+}
+const chapters=[
+  ['건강운','moon','달','나에게 맞는 휴식의 리듬은 뭘까?'],
+  ['관계운','mercury','수성','어떤 대화가 서로를 더 가깝게 할까?'],
+  ['연애운','venus','금성','어떤 사람과 마음이 잘 통할까?'],
+  ['일·학업','saturn','토성','일과 공부에 집중하려면 무엇이 필요할까?'],
+  ['재물운','jupiter','목성','어떤 습관이 내 재물운을 키울까?'],
+];
+function Fortuna({action}:{action:React.ReactNode}){
+  const [active,select]=useState<number|null>(null);
+  const current=active===null?null:chapters[active];
+  return <>
+    <div className="fortuna-script" role="img" aria-label="Fortuna"/>
+    <AtlasOrbit/>
+    <div className="atlas-art" data-active-planet={current?.[1]} aria-hidden="true">
+      <FortunaBook planet={current?.[1]} src={asset('press/fortuna-atlas.webp')}/>
+      <FortuneSky planet={current?.[1]??'saturn'} asset={asset}/>
+    </div>
+    <div className="atlas-copy">
+      <PlateTitle title={editions[2].title.join(' ')+'.'} letters={editions[2].letters}/>
+      <div className="atlas-chapters" role="group" aria-label="종합운세 주제별 미리보기">
+        {chapters.map(([label],i)=><button key={label} aria-label={label} aria-pressed={active===i}
+          onClick={()=>select(active===i?null:i)}>
+          <span>{label}</span>
+        </button>)}
+      </div>
+      <p aria-live="polite" aria-atomic="true">
+        {current&&<span key={current[1]}><b>{current[2]}</b>{current[3]}</span>}
+      </p>
+    </div>
+    {action}
+  </>;
 }
 const errors={
   safety:'위급한 상황이라면 가까운 사람이나 긴급 지원에 먼저 도움을 요청해 주세요.',
   professional:'전문적인 판단이 필요한 문제는 해당 분야의 전문가에게 문의해 주세요.',
   private:'개인 정보와 링크는 빼고 적어 주세요.',ok:''
 };
-function InkTitle({title,letters}:Pick<Cover,'title'|'letters'>){
-  const brush=letters[1].split('/').pop();
-  return <h1 className="ink-title" data-brush={brush} aria-label={title}>
-    <img src={asset(letters[0]+'.svg')} alt=""/>
-    <span><img src={asset('titles/'+brush+'.webp')} alt=""/><i aria-hidden="true"/></span>
+function PlateTitle({title,letters}:Pick<Cover,'title'|'letters'>){
+  return <h1 className="plate-title" aria-label={title}>
+    <img src={asset('titles/'+letters[0]+'.svg')} alt=""/>
+    <span data-ending={letters[1]}><img src={asset('titles/'+letters[1]+'.svg')} alt=""/><i aria-hidden="true"/></span>
   </h1>;
 }
 
 function LetteringProof(){
-  return <main className="ink-proof">
+  return <main className="type-proof">
     <div className="identity"><Brand/></div>
     <section>{editions.map((e,i)=>
       <a key={e.plate} href={location.pathname+'#'+['daily','annual','life','oracle'][i]}>
         <small>0{i+1}　{e.name}</small>
-        <InkTitle title={e.title.join(' ')+'.'} letters={e.letters}/>
+        <PlateTitle title={e.title.join(' ')+'.'} letters={e.letters}/>
       </a>)}</section>
   </main>;
 }
 
 function Press(){
+  const drawPreview=view==='cards'||(view==='observatory'&&params.get('draw')==='a');
+  const [drawing,setDrawing]=useState(view==='cards');
+  const [saved,setSaved]=useState<SpreadRecord>();
+  const [observing,setObserving]=useState(false);
   const [cover,setCover]=useState(api.snapshot);
+  const [reader,showReader]=useState(()=>cover.index===0?(buttonProof()?'b':readerDesign()):undefined);
   const [preview,setPreview]=useState(cover.index);
   const [question,write]=useState(''),[warning,warn]=useState('');
   const [opening,setOpening]=useState(false);
@@ -90,6 +307,9 @@ function Press(){
   const origin=useRef<{x:number;y:number;id:number}|null>(null);
   const {index,date,year}=cover,e=editions[index];
   const direction=useRef(1);
+  useEffect(()=>{
+    document.title=selectedBrand.name+' · '+e.name;
+  },[e.name]);
   function go(n:number){
     if(timer.current!==undefined)return;
     direction.current=n>index?1:-1;
@@ -100,12 +320,32 @@ function Press(){
       clearTimeout(timer.current);timer.current=undefined;
       setOpening(false);warn('');setCover(api.snapshot());
     };
-    const sync=()=>{document.querySelectorAll('dialog[open]').forEach(el=>(el as HTMLDialogElement).close());api.sync()};
+    const sync=()=>{showReader(undefined);document.querySelectorAll('dialog[open]').forEach(el=>(el as HTMLDialogElement).close());api.sync()};
     const clock=setInterval(()=>{if(document.body.classList.contains('home'))setCover(api.snapshot())},60000);
+    const sky=(event:Event)=>{
+      const record=(event as CustomEvent<SpreadRecord>).detail;
+      setSaved(record);
+      if(record)setDrawing(true);
+      setCover(api.snapshot());setObserving(true);
+    };
+    const leave=()=>{setObserving(false);setDrawing(false)};
+    window.addEventListener('press:sky',sky);
+    window.addEventListener('press:leave-sky',leave);
     window.addEventListener('press:home',refresh);
     window.addEventListener('hashchange',sync);
     api.sync();
-    return ()=>{clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('hashchange',sync)};
+    if(view==='observatory'||view==='cards'||view==='report'){
+      const spread=params.get('spread');
+      api.sky(spread==='annual'?1:spread==='life'?2:0);
+      if(view==='report'&&(spread==='annual'||spread==='life')){
+        setSaved(sampleSpread(deck,spread==='annual',Number(api.snapshot().year)));
+        setDrawing(true);
+      }
+    }
+    return ()=>{
+      window.removeEventListener('press:sky',sky);
+      window.removeEventListener('press:leave-sky',leave);
+      clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('hashchange',sync)};
   },[]);
   useEffect(()=>{write('');warn('')},[cover.name,cover.birth]);
   useEffect(()=>{
@@ -117,6 +357,7 @@ function Press(){
     document.addEventListener('keydown',key);
     return ()=>document.removeEventListener('keydown',key);
   },[index]);
+  function openDirectory(){setPreview(index);directory.current?.showModal()}
   function enter(){
     if(timer.current!==undefined)return;
     const text=question.trim();
@@ -128,18 +369,27 @@ function Press(){
       timer.current=undefined;setOpening(false);
       if(document.querySelector('dialog[open]')||!document.body.classList.contains('home'))return;
       if(index===3)write('');
-      api.enter(text);
+      const proof=readerDesign();
+      if(index<3&&!cover.postmark)showReader(proof??'b');
+      else api.enter(text);
     };
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
     else{setOpening(true);timer.current=window.setTimeout(finish,780)}
   }
-  const ticket=<button id="admit" type={index===3?'submit':'button'} className="impression" disabled={opening}
+  const ticket=<button id="admit" type={index===3?'submit':'button'} className={index===3?'impression':'impression tearable'} disabled={opening}
     data-plate={e.plate} aria-label={cover.caption} onClick={index===3?undefined:enter}>
     <span className="pass">{cover.caption}</span>
-    {index===3?<img className="letter-wax" src={asset('press/wax.webp')} alt=""/>:<span className="detail" aria-hidden="true"/>}
+    {index===3?<img className="letter-wax" src={asset('press/moon-seal.webp')} alt=""/>:<span className="detail" aria-hidden="true"/>}
     {cover.postmark&&<span id="postmark" aria-hidden="true">{cover.postmark}</span>}
   </button>;
   return <>
+    {observing&&drawing&&(index===1||index===2?
+      <SpreadEdition asset={asset} kind={index===1?'annual':'life'} year={Number(year)} currentYear={Number(date.slice(0,4))}
+        birth={cover.birth} time={api.readerTime()} home={()=>go(0)} back={()=>{setDrawing(false);setSaved(undefined)}}
+        reader={cover.name} preview={view==='report'&&!!saved} saved={saved} save={api.saveSpread}/>:
+      <DrawEdition asset={asset} back={()=>setDrawing(false)} home={()=>go(0)}/>)}
+    {observing&&!drawing&&<Observatory asset={asset} date={cover.birth} time={api.readerTime()}
+      count={index===1?13:index===2?7:1} home={()=>go(0)} back={()=>{go(index);showReader('b')}} cards={drawPreview||index===1||index===2?()=>setDrawing(true):api.cards}/>}
     {createPortal(<Brand/>,document.getElementById('brand')!)}
     <div id="cover" data-edition={index} className={'turning'+(opening?' opening':'')+(cover.postmark?' already-read':'')}
       style={{'--turn':direction.current,'--shift':direction.current*32+'px','--shadow':cover.shadow} as CSSProperties}
@@ -157,50 +407,56 @@ function Press(){
       onPointerCancel={()=>origin.current=null}
       onPointerMove={ev=>{
         if(ev.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+        ev.currentTarget.style.setProperty('--tilt',(ev.clientX/innerWidth-.5)*2.5+'deg');
         ev.currentTarget.style.setProperty('--drift',(ev.clientX/innerWidth-.5)*12+'px');
         ev.currentTarget.style.setProperty('--rise',(ev.clientY/innerHeight-.5)*8+'px');
       }}
-      onPointerLeave={ev=>{ev.currentTarget.style.removeProperty('--rise');ev.currentTarget.style.removeProperty('--drift')}}>
-      {index===0&&<Eclipse/>}
+      onPointerLeave={ev=>{ev.currentTarget.style.removeProperty('--tilt');ev.currentTarget.style.removeProperty('--rise');ev.currentTarget.style.removeProperty('--drift')}}>
+
       <div className="masthead">
         <div className="identity"><Brand/></div>
-        <div className="calendar"><time id="issue" dateTime={date}>{date.replaceAll('-','  /  ')}</time>
-          <span className="lunar"><i/></span><span id="phaseName">{cover.moon}</span></div>
         <div className="utilities">
           <button id="past" disabled={opening} onClick={api.historyList} aria-label="읽은 기록"><svg viewBox="0 0 28 32" width="21" height="25" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 2H24V29L15 23 6 29ZM3 4V27M9 5H21"/><path fill="currentColor" d="M15 8Q15 14 20 14Q15 14 15 20Q15 14 10 14Q15 14 15 8Z"/></svg><span>읽은 기록</span></button>
           <button id="personal" disabled={opening} aria-label="내 프로필" aria-haspopup="dialog" onClick={api.profile}>
-            <img src={asset('muse.webp')} alt=""/><span>내 프로필</span></button>
+            <img src={asset('press/cameo.webp')} alt=""/><span>내 프로필</span></button>
           <button id="contents" disabled={opening} aria-haspopup="dialog" aria-controls="directory"
-            onClick={()=>{setPreview(index);directory.current?.showModal()}}>목차 <i/></button>
+            onClick={openDirectory}>목차 <i/></button>
         </div>
       </div>
       <main className="front-page" key={index}>
-        <div className="eyeline"><span>{e.name}</span><i/>{e.en.toUpperCase()}</div>
-        <InkTitle title={cover.title} letters={cover.letters}/>
-        <p id="deck">{cover.deck}</p>
-        {index!==0&&<Engraving {...cover}/>}
-        {index!==3?ticket:<form id="questionForm" noValidate className={question.trim().length>=2?'written':''}
+        {index===0&&<Arcana date={date} moon={cover.moon} caption={cover.caption} open={enter}/>}
+        {index===1&&<Almanac year={year}/>}
+        {index===2?<><div className="folio-label">{e.name}</div><Fortuna action={bindingProof
+          ? <BookmarkButton caption={cover.caption} open={enter} opening={opening}/>
+          : ticket}/></>:
+        index!==3?<>{index!==0&&<div className="folio-label">{e.name}<small>{index===1?'THE ALMANAC':''}</small></div>}
+          <PlateTitle title={cover.title} letters={cover.letters}/>
+          {ticket}
+          {cover.postmark&&<p className="saved-card">{cover.deck}</p>}
+        </>:<form id="questionForm" noValidate className={question.trim().length>=2?'written':''}
           onSubmit={ev=>{ev.preventDefault();enter()}}>
-          <label htmlFor="question">별에게, <small id="letterDate">{date.replaceAll('-','  /  ')}</small></label>
+          <div className="folio-label">{e.name}</div>
+          <PlateTitle title={cover.title} letters={cover.letters}/>
+          <label htmlFor="question">별에게, <small id="letterDate">{date.replaceAll('-',' · ')}</small></label>
           <textarea id="question" maxLength={160} autoComplete="off" required aria-describedby="letterNote warning"
-            aria-invalid={!!warning} placeholder="지금 이직을 준비해도 괜찮을까요?" value={question} readOnly={opening}
+            aria-invalid={!!warning} placeholder="새로운 일을 시작해도 좋을까요?" value={question} readOnly={opening}
             onChange={ev=>{write(ev.target.value);warn('')}}/>
           <div id="letterNote">질문 원문은 기록에 남지 않아요.<span>{question.length} / 160</span></div>
           <p role="alert" id="warning">{warning}</p>{ticket}
         </form>}
       </main>
       <div className="pager" role="group" aria-label="판본 넘기기">
-        <button id="previous" aria-label="이전 판본" onClick={()=>go(index-1)}><img src={asset('arrow.svg')} alt=""/></button>
-        <div id="bookmarks">{editions.map((v,i)=><button key={v.plate} aria-current={index===i?'page':undefined}
-          onClick={()=>{if(i!==index)go(i)}}><span aria-hidden="true" className="ribbon"><i dangerouslySetInnerHTML={{__html:api.bookmarkIcon(i)}}/></span><strong>{v.name}</strong></button>)}</div>
-        <span id="position" aria-live="polite">{index+1} / 4 · {e.name}</span>
-        <button id="next" aria-label="다음 판본" onClick={()=>go(index+1)}><img src={asset('arrow.svg')} alt=""/></button>
+        <button id="previous" aria-label="이전 판본" title={editions[(index+3)%4].name} onClick={()=>go(index-1)}><img src={asset('arrow.svg')} alt=""/></button>
+        <button id="position" aria-label={e.name+' · 판본 목차'} aria-live="polite" onClick={openDirectory}><span>0{index+1}</span><span>/</span><span>04</span></button>
+        <button id="next" aria-label="다음 판본" title={editions[(index+1)%4].name} onClick={()=>go(index+1)}><img src={asset('arrow.svg')} alt=""/></button>
 
       </div>
     </div>
-    <div className={opening&&index===0?'departing':''}><div className="shadow-disc" aria-hidden="true"/></div>
+    <div className={opening&&index===0?(cover.postmark?'departing':'turning-leaf'):''}><div className="shadow-disc" aria-hidden="true"/></div>
+    {reader&&<ReaderProof api={api} edition={e.name} name={cover.name} date={cover.birth} today={cover.date}
+      design={reader} onBack={()=>showReader(undefined)}/>}
     <dialog id="directory" aria-label="목차" ref={directory}>
-      <div className="directory-top"><span>CELESTIAL PRESS　 /　 목차</span><button id="shut" onClick={()=>directory.current?.close()}>닫기 <i/></button></div>
+      <div className="directory-top"><span>{selectedBrand.en.toUpperCase()}　 /　 목차</span><button id="shut" onClick={()=>directory.current?.close()}>닫기 <i/></button></div>
       <div className="directory-body"><div className="sections">
         {[...editions,{name:'읽은 기록',en:'The Archive'}].map((v,i)=><button key={v.name}
           className={preview===i?'highlight':''} onPointerEnter={()=>setPreview(i)} onFocus={()=>setPreview(i)}
@@ -212,7 +468,38 @@ function Press(){
     </dialog>
   </>;
 }
+function setIcon(name:string,size?:number){
+  const icon=document.createElement('link');
+  icon.rel='icon';
+  icon.href=asset('press/'+name+'.svg');
+  if(size)icon.sizes.add(size+'x'+size);
+  document.head.append(icon);
+}
+if(useOfficialLogo){
+  setIcon('observatory-16',16);
+  setIcon('observatory-32',32);
+}else if(mark?.id.startsWith('f2')||params.get('view')==='signature'){
+  setIcon('msa-f2-icon',16);
+  setIcon('msa-f2-symbol',32);
+}else{
+  setIcon(mark?'msa-'+mark.id+'-icon':'favicon');
+}
 document.getElementById('brand')!.classList.add('identity');
-const proof=new URLSearchParams(location.search).get('view')==='ink';
-if(proof)document.title='천체활판 · 먹글씨 비교';
-createRoot(document.getElementById('press-root')!).render(proof?<LetteringProof/>:<Press/>);
+const view=params.get('view');
+if(view==='draw'){
+  document.body.className='draw-proof';
+  document.title='My Star Archive · 오늘의 한 장 · 시안 비교';
+}
+if(view==='report-covers')document.title='My Star Archive · 신년운세 표지 연구';
+if(view==='signature')document.title='My Star Archive · F–2';
+if(view==='ink')document.title='별도서관 · 표지 활자 비교';
+if(view==='english'||view==='atelier')document.title='My Star Archive · 영문 로고 비교';
+if(view==='logos')document.title='별도서관 · 이름과 로고';
+if(params.has('logo')){
+  document.getElementById('brand')!.setAttribute('aria-label',selectedBrand.name+' 홈');
+}
+createRoot(document.getElementById('press-root')!).render(
+  view==='report-covers'?<ReportCoverProof/>:
+  view==='draw'?<DrawProof asset={asset}/>:
+  view==='signature'?<SignatureProof/>:(view==='english'||view==='atelier')?<EnglishProof/>:view==='logos'?<BrandProof/>:view==='ink'?<LetteringProof/>:<Press/>
+);
