@@ -70,7 +70,7 @@ function DailyFields({copy}:{copy:Copy}){
         <h3>{label}</h3><p>{copy[key]}</p>
       </section>)}</div>
     <details><summary>점수는 어떻게 읽나요?</summary>
-      <p>분야별 운세를 100점 만점으로 표시해요. 점수가 높을수록 적극적으로 움직이기 좋은 때예요. 성공 확률을 뜻하지는 않아요.</p>
+      <p>분야별 운세를 100점 만점으로 표시해요. 점수가 높을수록 그 분야의 일이 순조롭게 풀릴 운이에요. 성공 확률을 뜻하지는 않아요.</p>
     </details>
   </section>;
 }

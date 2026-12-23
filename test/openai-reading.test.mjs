@@ -13,13 +13,18 @@ import {createAppServer} from '../server.mjs';
 import {dailyLedger} from '../guest-daily-ledger.mjs';
 
 const chart={natal:[100,600,3200,2300,1450,1610,1980],now:[0,1350,880,3470,2030,1800,2340]};
-const connection='할 수 있는 일만 약속해도 괜찮아요.';
+const connection='혼자 애쓰던 일에 다른 사람이 힘을 보태는 흐름이 강해요.';
 const sample = {passage:'오늘은 가벼운 마음으로 첫발을 내디뎌 보세요.',question:'어떤 일을 시작하고 싶나요?'};
 function manuscript(payload) {
   const {properties}=payload.text.format.schema;
   const explanation={[properties.connection.required[0]]:connection};
   const brief={...sample,connection:explanation,reason:'카드에서 확인한 해석의 근거예요.',action:'저녁에 다시 확인해 보세요.'};
-  if(properties.work)return {...brief,scores:{work:72,relationships:55,money:41},title:'작은 제목',work:'오늘 일과를 준비해요.',relationships:'서로의 마음을 존중해요.',money:'감당할 수 있는 지출인지 살펴보세요.'};
+  if(properties.work)return {...brief,scores:{work:78,relationships:91,money:32},title:'먼저 다가오는 사람',
+    passage:'뜻밖의 제안이 들어올 거예요. 가볍게 나눈 대화가 새 인연으로 이어질 운이에요.',
+    work:'누군가 건넨 힌트 덕분에 막혔던 문제가 풀릴 거예요.',
+    relationships:'처음 만난 사람과 취향이 잘 맞아 금세 가까워질 거예요. 상대가 먼저 연락처를 물어올 수도 있어요.',
+    money:'예상하지 못한 수수료가 붙어 생각보다 돈이 더 나가겠어요.',
+    action:'다시 만나고 싶은 사람에게는 오늘 나눈 이야기로 안부를 건네 보세요.'};
   if(!properties.details)return sample;
   const rows=group=>Object.fromEntries([...group.required].reverse().map(key=>[key,{
     title:'제목 '+key,reading:'해석 '+key,action:'실천 '+key,
@@ -178,9 +183,11 @@ test('the print editions resolve published meanings in the exact order and dedup
     assert.deepEqual((await (await send(input)).json()).reflection,value);
     const sent=requests.at(-1);
     if(spread==='DAILY'){
-      assert.equal(value.work,'오늘 일과를 준비해요.');
-      assert.equal(value.relationships,'서로의 마음을 존중해요.');
-      assert.equal(value.money,'감당할 수 있는 지출인지 살펴보세요.');
+      assert.match(value.work,/막혔던 문제가 풀릴/);
+      assert.match(value.relationships,/상대가 먼저 연락처를/);
+      assert.match(value.money,/예상하지 못한 수수료/);
+      assert.deepEqual(value.scores,{work:78,relationships:91,money:32});
+      assert.match(value.action,/안부를 건네 보세요/);
       assert.ok(!('conversation' in value));
       assert.equal(value.reason,'카드에서 확인한 해석의 근거예요.');
       assert.deepEqual(sent.cards[0].symbols,['흰 꽃','작은 보따리','절벽','개']);
@@ -308,6 +315,14 @@ test('daily Six of Pentacles uses its meaning and chart without invented props o
   }});
   const result=await reflect({...report([card]),press:true,chart});
   assert.ok(result.work&&result.relationships&&result.money);
+  assert.match(payload.instructions,/첫 문장에 오늘 일어날 법한 일/);
+  assert.match(payload.instructions,/조언은 action에만/);
+  assert.match(payload.instructions,/높은 점수는 호재.*낮은 점수는 차질/);
+  assert.doesNotMatch(payload.instructions,/짧은 조건으로만|먼저 행동하기 좋|가까운 사람과 대화할 때/);
+  const {work,relationships,money}=payload.text.format.schema.properties;
+  assert.match(work.description,/성과나 차질/);
+  assert.match(relationships.description,/새 인연.*호감/);
+  assert.match(money.description,/돈이 들어오거나 나갈 일/);
   const {daily}=JSON.parse(payload.input).chart;
   for(const field of ['work','relationships','money']){
     assert.ok(daily[field].sky&&daily[field].birth);

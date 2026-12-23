@@ -325,6 +325,7 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   assert.equal(note.querySelector('h2').textContent,'새 제목');
   const meters=[...note.querySelectorAll('[role="meter"]')];
   assert.equal(meters.length,3);
+  assert.match(note.querySelector('.day-fields details').textContent,/순조롭게 풀릴 운.*성공 확률을 뜻하지는 않아요/);
   for(const meter of meters){
     assert.equal(meter.getAttribute('aria-valuenow'),meter.querySelector('text').textContent);
     assert.equal(meter.getAttribute('aria-label'),meter.nextElementSibling.textContent);

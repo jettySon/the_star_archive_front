@@ -165,7 +165,7 @@ export function createReflection({key, model, request = fetch, warn = console.wa
         plan.source=[card.name,card.orientation==='REVERSED'?'역방향':'정방향',plan.evidence.pair].join(' · ');
         const connection=objectSchema({[plan.source]:string});
         plan.format.schema=objectSchema({passage,connection,...body,question});
-        plan.instructions=[chartInstructions,plan.instructions??detailedInstructions(!!plan.fields),connectionGuide].join('\n');
+        plan.instructions=[chartInstructions(input.spread),plan.instructions??detailedInstructions(!!plan.fields),connectionGuide].join('\n');
       }
       const response = await request('https://api.openai.com/v1/responses', {
         method:'POST', redirect:'error', signal:AbortSignal.timeout(plan ? 150000 : 12000),
