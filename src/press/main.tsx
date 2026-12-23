@@ -14,7 +14,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {directionLabel} from './draw-deck.mjs';
-import {savedReading,letterLimit} from './allowance.mjs';
+import {savedReading,letterLimit,letterLimitTitle,letterLimitNote} from './allowance.mjs';
 import {loadHistory,saveReading,validReflection,clearHistory} from './history.mjs';
 import type {DetailedReading} from './Reflection';
 import {readingChart,chartPhase} from './reading-chart.mjs';
@@ -34,7 +34,7 @@ declare global {
   }
 }
 // The original poster and letter run in the classic script on the same page.
-const api=Object.assign(window.press,{directionLabel,savedReading,letterLimit,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime});
+const api=Object.assign(window.press,{directionLabel,savedReading,letterLimit,letterLimitTitle,letterLimitNote,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime});
 const {asset,editions}=api;
 const brands=[
   {key:'brand',name:'천체활판',en:'Celestial Press',domain:'celestialpress.kr',
@@ -471,7 +471,7 @@ function Press(){
         index!==3?<>{index!==0&&<div className="folio-label">{e.name}<small>{cover.annualYears.length?<select className="annual-choice" aria-label="운세 연도" value={year}
             onChange={event=>api.chooseYear(Number(event.target.value))}>
             {[0,1].map(offset=>Number(date.slice(0,4))+offset).map(y=>
-              <option key={y} value={y}>{y}년 · {cover.savedYears.includes(y)?'다시 읽기':cover.annualYears.includes(y)?'횟수 소진':'새로 보기'}</option>)}
+              <option key={y} value={y}>{y}년 · {cover.savedYears.includes(y)?'다시 읽기':cover.annualYears.includes(y)?'열람함':'새로 보기'}</option>)}
           </select>:'THE ALMANAC'}</small></div>}
           <PlateTitle title={cover.title} letters={cover.letters}/>
           {ticket}
@@ -481,8 +481,8 @@ function Press(){
           <div className="folio-label">{e.name}</div>
           <PlateTitle title={cover.title} letters={cover.letters}/>
           {cover.remaining===0?<section className="letter-limit" role="status">
-            <strong>무료 상담 {cover.limit}회를 모두 사용했어요.</strong>
-            <p>{document.body.dataset.gpt==='enabled'?'같은 IP에서 무료 횟수를 함께 사용해요. ':''}이 브라우저에 저장된 답신은 다시 볼 수 있어요.</p>
+            <strong>{letterLimitTitle}.</strong>
+            <p>{letterLimitNote}</p>
           </section>:<>
           <label htmlFor="question">별에게, <small id="letterDate">{date.replaceAll('-',' · ')}</small></label>
           <textarea id="question" maxLength={160} autoComplete="off" required aria-describedby="letterNote warning"
@@ -491,7 +491,7 @@ function Press(){
           <div id="letterNote">{document.body.dataset.gpt==='enabled'
             ?'질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요. 답신은 이 브라우저에 저장돼요. 개인정보는 빼 주세요.'
             :'질문 원문은 저장하지 않아요.'}<span>{question.length} / 160</span></div>
-          <div className="letter-count">무료 상담 {cover.remaining}회 남음 · 총 {cover.limit}회{document.body.dataset.gpt==='enabled'?' (IP 기준)':''}</div>
+          <div className="letter-count">무료 상담 {cover.remaining}회 남음 · 총 {cover.limit}회</div>
           <p role="alert" id="warning">{warning}</p></>}{ticket}
         </form>}
       </main>

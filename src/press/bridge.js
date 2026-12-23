@@ -34,7 +34,7 @@ function snapshot(){
     deck:!edition&&saved?state.name+' 님이 뽑은 카드, '+window.press.deck[saved.card].name_ko+'.':
       personal?state.name+' 님의 '+zodiac[sign(state.date)]+'자리.':e.deck,
     caption:edition===3?(remaining?'편지 봉인하기':'읽은 기록 보기'):
-      saved?['오늘 다시 읽기',year+'년 다시 읽기','종합운세 다시 읽기'][edition]:usedOnIP()?'무료 횟수 소진':e.name+' 열기',
+      saved?['오늘 다시 읽기',year+'년 다시 읽기','종합운세 다시 읽기'][edition]:usedOnIP()?'이용 안내 보기':e.name+' 열기',
     postmark:!edition&&saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
   };
 }

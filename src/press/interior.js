@@ -101,7 +101,7 @@ function profile(next=page){
      <label>생년월일<input id="birth" type="date" required min="1900-01-01" max="${day()}"></label>
      <label>태어난 시간 (한국 시간, 모르면 비워 두세요)<input id="birth-time" type="time"></label>
      <p>${profileNotice()||'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문 원문은 저장하지 않아요.'}</p>
-     <p>${document.body.dataset.gpt==='enabled'?'무료 횟수는 접속 IP 기준이에요. 같은 와이파이에서는 한도를 함께 쓸 수 있어요. ':''}오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.</p>
+     <p>오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.${document.body.dataset.gpt==='enabled'?' 같은 와이파이를 쓰면 무료 이용 횟수가 공유될 수 있어요.':''}</p>
      <button class="register">${profileNotice()?'계속하기':'저장하고 계속하기'} <img src="${asset('arrow.svg')}" alt=""></button>
    </form>`+(state.date||state.log.length?'<button class="entry" onclick="clearData()">프로필과 기록 지우기</button>':''));
  $('nickname').value=state.name;

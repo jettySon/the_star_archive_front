@@ -334,9 +334,10 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   (await restored.wait('#person + .entry')).click();
   assert.equal(restored.w.localStorage.length,0);
   const sameIP=await open(t,'daily','',next=>networks.set(next,networks.get(w)));
-  assert.match(sameIP.find('#admit').textContent,/횟수 소진/);
+  assert.match(sameIP.find('#admit').textContent,/이용 안내 보기/);
   sameIP.find('#admit').click();
-  assert.match((await sameIP.wait('#modal h2')).textContent,/IP/);
+  assert.match((await sameIP.wait('#modal p')).textContent,/자정이 지나면 새 카드/);
+  assert.doesNotMatch(sameIP.find('#modal').textContent,/IP|소진/);
   assert.equal(sameIP.find('.reader[open]'),null);
   assert.equal(sameIP.calls.length,0);
   const again=await open(t,'daily','',withProfile(savedProfile(w)));
@@ -393,6 +394,10 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     await wait('.rp .chart-note');
     assert.equal(calls.length,1);
     const repeat=await open(t,kind,'',restoreTab(w));
+    const other=await open(t,kind,'',next=>networks.set(next,networks.get(w)));
+    other.find('#admit').click();
+    assert.match((await other.wait('#modal p')).textContent,/읽은 기록/);
+    assert.doesNotMatch(other.find('#modal').textContent+other.find('#cover').textContent,/IP|소진/);
     assert.match(repeat.find('#admit').textContent,/다시 읽기/);
     repeat.find('#admit').click();
     assert.equal((await repeat.wait('.rp-dock img')).src,image);
@@ -568,7 +573,8 @@ test('three successful letters per IP survive a refresh, failure and profile swi
     assert.equal(again.w.press.snapshot().remaining,remaining);
   }
   const empty=await open(t,'oracle','',next=>networks.set(next,networks.get(w)));
-  assert.match(empty.find('.letter-limit').textContent,/IP/);
+  assert.match(empty.find('.letter-limit').textContent,/지난 답신.*읽은 기록/);
+  assert.doesNotMatch(empty.find('#questionForm').textContent,/IP|소진/);
   assert.equal(empty.find('#question'),null);
   networks.get(empty.w).remaining=3;
   empty.w.dispatchEvent(new empty.w.Event('focus'));

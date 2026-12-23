@@ -57,10 +57,15 @@ function lettersRemaining(){
   return Math.max(0,window.press.letterLimit-used);
 }
 function showUsageLimit(){
-  const title=edition===3?'무료 상담 횟수를 모두 사용했어요':'이 IP에서 이미 본 운세예요';
-  const note=edition===0?'한국 시간으로 자정이 지나면 다시 볼 수 있어요.':'무료 횟수는 같은 IP를 쓰는 모든 기기에서 공유해요.';
+  const historyNote='운세를 본 브라우저의 ‘읽은 기록’에서 다시 볼 수 있어요.';
+  const [title,note]=[
+    ['내일 다시 만나요','오늘의 운세는 하루에 한 번 볼 수 있어요. 한국 시간으로 자정이 지나면 새 카드를 뽑아 보세요.'],
+    [selectedYear()+'년 신년운세','신년운세는 연도별로 한 번씩만 볼 수 있어요. '+historyNote],
+    ['종합운세 이용 안내','종합운세는 한 번만 무료로 볼 수 있어요. '+historyNote],
+    [window.press.letterLimitTitle,window.press.letterLimitNote]
+  ][edition];
   selectEdition(edition);
-  dialog('<h2>'+title+'</h2><p>'+note+'</p><button class="entry" onclick="box.close();historyList()">이 브라우저의 기록 보기</button>');
+  dialog('<h2>'+title+'</h2><p>'+note+'</p><button class="entry" onclick="box.close();historyList()">읽은 기록 보기</button>');
 }
 function bookmarkIcon(i){
   if(i===0)return svg(40,40,circ(20,20,14)+solid('M23 6A14 14 0 0 0 23 34A16 16 0 0 1 23 6')+star(26,15,6)+star(18,24,3));
@@ -200,7 +205,7 @@ async function writeReading(record,target,request,render,controls){
     return;
   }
   if(record.limited){
-    target.innerHTML='<div class="press-wait" role="status">이 IP의 무료 상담 횟수를 모두 사용했어요.<button type="button">읽은 기록 보기</button></div>';
+    target.innerHTML='<div class="press-wait" role="status">'+window.press.letterLimitTitle+'. '+window.press.letterLimitNote+'<button type="button">읽은 기록 보기</button></div>';
     target.querySelector('button').onclick=historyList;
     return;
   }

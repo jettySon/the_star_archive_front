@@ -5,6 +5,9 @@ function sameProfile(record,profile){
 }
 
 export const letterLimit=3;
+export const letterLimitTitle=`무료 상담 ${letterLimit}회를 모두 이용했어요`;
+export const letterLimitNote='지난 답신은 편지를 보낸 브라우저의 ‘읽은 기록’에서 다시 볼 수 있어요.';
+
 export function readingScope(kind,today,year){
   if(!kind)return 'daily:'+today;
   if(kind===1)return 'annual:'+year;
