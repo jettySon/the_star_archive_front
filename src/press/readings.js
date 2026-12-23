@@ -208,13 +208,11 @@ function openRecord(record){
 function printPage(content){
   if(page==='sky')window.dispatchEvent(new Event('press:leave-sky'));
   page='edition';
+  syncLinks(edition);
   document.body.className='edition';
   app.innerHTML='<main class="pages" tabindex="-1">'+content+'</main>';
   window.scrollTo(0,0);
   app.firstChild.focus({preventScroll:true});
-}
-function heading(title,caption){
-  return '<div class="edition-label">'+editions[edition].en.toUpperCase()+'　/　'+editions[edition].name+'</div><h2>'+esc(title)+'</h2><p>'+esc(caption)+'</p>';
 }
 // Store the three revealed card indices in role order. The letter itself stays out of history.
 function readLetter(question,draw,reversed,at){
@@ -227,28 +225,109 @@ function readLetter(question,draw,reversed,at){
   if(!example)recordReading(r);
   renderReading(r,question);
 }
+function letterFace(r,i){
+  const card=r.draw[i],direction=window.press.directionLabel(r.reversed[i]);
+  return `<img class="letter-face" data-reversed="${r.reversed[i]}" src="${dailyArt({card})}"
+    alt="${esc(window.press.deck[card].name_ko)} · ${direction}">`;
+}
+
+function waitingLetter(r){
+  return `<div class="reading-night letter-night">
+    <img class="reading-vault" src="${asset('press/night-vault.webp')}" alt="">
+    <img class="reading-shore" src="${asset('press/night-shore.webp')}" alt="">
+    <div class="day-head">
+      <button data-home aria-label="별도서관 홈"><img src="${asset('press/observatory-wide-light.svg')}" alt="My Star Archive"></button>
+      <button data-back>표지로 ${arrow(0)}</button>
+    </div>
+    <div class="press-wait" role="status" aria-live="polite">
+      <div class="letter-scene" aria-hidden="true">
+        <span lang="en">THE ORACLE</span>
+        <svg viewBox="-300 -225 600 450" fill="none" stroke="currentColor">
+          <circle r="203" stroke-dasharray="1 5"/><circle r="195"/>
+          <ellipse rx="294" ry="105" transform="rotate(-12)"/><ellipse rx="294" ry="105" transform="rotate(12)" stroke-dasharray="1 4"/>
+          <path d="M-26 -195H26M0 -219V-171"/>
+          <path fill="currentColor" d="M0 -213Q2 -196 13 -195Q2 -194 0 -177Q-2 -194 -13 -195Q-2 -196 0 -213"/>
+        </svg>
+        <div class="letter-hand">${r.draw.map((_,i)=>letterFace(r,i)).join('')}</div>
+        <div class="letter-mail"><img src="${asset('press/envelope.webp')}" alt=""><img src="${asset('press/moon-seal.webp')}" alt=""></div>
+        ${Array.from({length:12},(_,i)=>`<i style="--angle:${i*30}deg;--delay:${-(i*7%12)*.36}s"></i>`).join('')}
+      </div>
+      <strong>세 장의 카드를 읽고 있어요</strong>
+    </div>
+  </div>`;
+}
+
+function letterHeading(r,question){
+  const date=r.day.replaceAll('-','.');
+  const quote=question?`<blockquote>${esc(question)}</blockquote>`:'';
+  const prompt=question.length>42?`<details class="letter-question"><summary>보낸 고민<span>${esc(Array.from(question).slice(0,22).join(''))}…</span></summary>${quote}</details>`:quote;
+  return `<div class="letter-heading">
+    <div class="letter-post" aria-hidden="true"><img src="${asset('press/seal.webp')}" alt="">
+      <svg viewBox="0 0 170 100" fill="none" stroke="currentColor">
+        <circle cx="57" cy="50" r="46"/><circle cx="57" cy="50" r="41"/>
+        <path id="post-arc" d="M23 50a34 34 0 0 1 68 0" stroke="none"/>
+        <text><textPath href="#post-arc" startOffset="50%">STAR ARCHIVE</textPath></text>
+        <text x="57" y="55">${date}</text><path d="M20 40H94M20 62H94M49 76H65M57 68V84"/>
+        ${[34,44,54,64].map(y=>`<path d="M106 ${y}q13 -8 28 0t30 0"/>`).join('')}
+      </svg>
+    </div>
+    <div class="letter-kicker" lang="en">THE ORACLE</div>
+    <h1>당신에게 도착한 편지</h1>
+    <div class="letter-date">${r.example?'미리보기　·　':''}<time>${date}</time>　✦　${phases[r.phase]}</div>
+  </div>${prompt}`;
+}
+
+function letterText(r,question,gpt){
+  const cards=r.draw.map((id,i)=>{
+    const role=editions[3].roles[i],name=window.press.deck[id].name_ko;
+    const label=`<span class="letter-role"><i>${['I','II','III'][i]}</i>${role}</span>`;
+    const face=letterFace(r,i);
+    const caption=`<span class="letter-caption">${esc(name)}<small>${window.press.directionLabel(r.reversed[i])}</small></span>`;
+    return `<article>${gpt?`<button data-card="${i}" aria-controls="letter-part-${i}">${label}${face}${caption}</button>`:label+face+caption}</article>`;
+  }).join('');
+  const hand=`<div class="letter-spread" role="group" aria-label="선택한 세 장의 카드">${cards}</div>`;
+  const heading=letterHeading(r,question);
+  if(!gpt)return heading+hand;
+  const chapters=gpt.details.map((d,i)=>`<section class="letter-chapter" id="letter-part-${i}" tabindex="-1">
+    <div class="letter-role"><i>${['I','II','III'][i]}</i>${editions[3].roles[i]} · ${esc(window.press.deck[r.draw[i]].name_ko)}</div>
+    <h3>${esc(d.title)}</h3><p>${esc(d.reading)}</p><p class="letter-sign">${esc(d.action)}</p>
+  </section>`).join('');
+  const [first,...rest]=gpt.passage.split(/(?<=[.!?。！？])\s+/u);
+  return heading+`
+    <div class="letter-answer"><h2>별도서관의 답신</h2>
+      <p class="letter-lead"><strong>${esc(first)}</strong>${rest.length?' '+esc(rest.join(' ')):''}</p>
+    </div>
+    ${hand}
+    <h2 class="letter-divider">앞으로의 전개</h2>${chapters}
+    <section class="letter-ending"><h2>고민에 대한 조언</h2><p>${esc(gpt.action)}</p>
+      <div><img src="${asset('press/quill.webp')}" alt="">별도서관 드림</div>
+    </section>
+    <details class="daily-evidence"><summary>세 장을 이렇게 읽은 이유</summary>
+      <p>${esc(gpt.reason)}</p><p>${esc(gpt.question)}</p>
+      ${skyConnection(gpt)}
+      ${gpt.details.map((d,i)=>d.basis?`<p><b>${editions[3].roles[i]}</b>　${esc(d.basis)}</p>`:'').join('')}
+    </details>
+    <p class="reading-credit">별도서관 운세 해석 시스템</p>
+    <p class="fineprint">천체 위치는 근삿값이며 카드 해석은 가볍게 참고해 주세요.</p>`;
+}
+
 function renderReading(r,question=''){
-  const e=editions[r.kind];
-  const sky=(r.example?'미리보기　·　':'')+phases[r.phase]+' 아래서 쓴 편지';
   const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
     cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
-  function body(gpt){
-    const lines=r.draw.map((id,i)=>{
-      const card=window.press.deck[id],reversed=r.reversed[i],detail=gpt?.details[i];
-      return '<article><img '+(reversed?'style="rotate:180deg" ':'')+'src="'+dailyArt({card:id})+'" alt="'+card.name_ko+'"><div><small>'+
-        e.roles[i]+'　/　'+card.name_ko+' · '+window.press.directionLabel(reversed)+'</small>'+
-        (detail?'<h3>'+esc(detail.title)+'</h3><p>'+esc(detail.reading)+'</p><p class="letter-step">'+esc(detail.action)+'</p>':'')+'</div></article>';
-    }).join('');
-    if(!gpt)return lines;
-    return '<small class="reading-credit">별도서관 운세 해석 시스템</small><p class="letter-lead">'+esc(gpt.passage)+'</p>'+skyConnection(gpt)+lines+
-      '<h3>고민에 대한 조언</h3><p class="letter-step">'+esc(gpt.action)+'</p>'+
-      '<details class="daily-evidence"><summary>세 장을 이렇게 읽은 이유</summary><p>'+esc(gpt.reason)+'</p><p>'+esc(gpt.question)+'</p>'+
-      gpt.details.map((d,i)=>'<p>'+e.roles[i]+'　'+esc(d.basis)+'</p>').join('')+'</details>';
-  }
-  printPage('<div class="report kind3">'+heading('마음에 보낸 답신',sky+'　 /　'+r.day)+
-    (question?'<blockquote>'+esc(question)+'</blockquote>':'')+'<div id="letter-copy"></div>'+
-    '<p class="fineprint">천체 위치는 근삿값이며 카드 해석은 가볍게 참고해 주세요.</p></div><button class="plain" id="returnEdition">표지로</button><button id="records" class="plain">읽은 기록</button><button class="inkButton" id="printReport">인쇄 · PDF</button>');
-  writeReading(r,$('letter-copy'),request,body,[$('printReport')]);
+  printPage('<div class="report kind3" id="letter-copy"></div><button class="plain" id="returnEdition">표지로</button><button id="records" class="plain">읽은 기록</button><button class="inkButton" id="printReport">인쇄 · PDF</button>');
+  const target=$('letter-copy');
+  target.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    if(button.hasAttribute('data-back'))selectEdition(3);
+    if(button.hasAttribute('data-home'))selectEdition(0);
+    if(button.dataset.card!==undefined){
+      const chapter=$(button.getAttribute('aria-controls'));
+      chapter.focus({preventScroll:true});
+      chapter.scrollIntoView({block:'start'});
+    }
+  });
+  writeReading(r,target,request,gpt=>letterText(r,question,gpt),[$('printReport')]);
   $('returnEdition').onclick=()=>selectEdition(edition);
   $('records').onclick=historyList;
   $('printReport').onclick=()=>window.print();
@@ -295,13 +374,18 @@ async function writeReading(record,target,request,render,controls){
   if(canSend)requestReading(record,request);
   if(pendingReadings.has(record)){
     for(const button of controls)button.disabled=true;
-    target.innerHTML='<div class="press-wait" role="status"><span class="letter-stars" aria-hidden="true"><i></i><i></i><i></i></span><strong>답신을 준비하고 있어요</strong></div>';
-    await pendingReadings.get(record);
+    target.innerHTML=waitingLetter(record);
+    window.scrollTo(0,0);
+    const caption=target.querySelector('.letter-night strong');
+    const writing=setTimeout(()=>{caption.textContent='당신에게 보낼 답장을 쓰고 있어요'},3500);
+    try{await pendingReadings.get(record)}
+    finally{clearTimeout(writing)}
   }
   if(!target.isConnected)return;
-  for(const button of controls)button.disabled=false;
+  for(const button of controls)button.disabled=!record.gpt;
   if(record.gpt){
     target.innerHTML=render(record.gpt);
+    if(!box.open)target.parentElement.focus({preventScroll:true});
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       target.animate?.([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:520,easing:'ease-out'});
     return;

@@ -31,7 +31,7 @@ export async function buildPress({offline=true,gpt=false}={}){
   }
   const [template,sky,app,styles,scripts]=await Promise.all([
     read('../../index.html'),bundle('sky.ts','pressSky'),bundle('main.tsx'),
-    Promise.all(['interior.css','press.css','cover.css','editions.css'].map(read)),
+    Promise.all(['interior.css','press.css','cover.css','editions.css','oracle.css'].map(read)),
     Promise.all(['interior.js','readings.js','bridge.js'].map(read))
   ]);
   const licenses=await Promise.all(['licenses.txt','assets/ArchiveSerif-LICENSE.txt','../../node_modules/three/LICENSE'].map(read));

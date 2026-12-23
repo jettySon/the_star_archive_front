@@ -113,10 +113,6 @@
 }
 .press-wait[role=status] strong{color:#322115;font:700 clamp(21px,2vw,32px)/1.4 var(--ko);letter-spacing:-.05em}
 .press-wait[role=status] button{min-height:44px;font:700 16px var(--ko);text-decoration:underline;text-underline-offset:5px;color:#952d17}
-.letter-stars{display:flex;gap:13px;align-items:center;color:#984622;margin-bottom:10px}
-.letter-stars i{width:17px;aspect-ratio:1;clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);background:currentColor}
-.letter-stars i:nth-child(2){width:26px;animation-delay:.22s}
-.letter-stars i:nth-child(3){animation-delay:.44s}
 
 /* The orbit is the wait indicator. Keep the selected card still and readable. */
 body.result:has(.day-pending)>header{display:none}
@@ -180,11 +176,9 @@ body.result:has(.day-pending)>header{display:none}
   .reading-night .press-wait[role=status]{gap:4px}
 }
 @keyframes reading-turn{to{transform:rotate(360deg)}}
-@keyframes letter-twinkle{0%,70%,100%{opacity:.42;transform:scale(.74)}35%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:no-preference){
   .reading-star{animation:reading-turn 6s linear -1s infinite}
   .reading-hours{animation:reading-turn 96s linear infinite reverse}
-  .letter-stars i{animation:letter-twinkle 1.8s ease-in-out infinite}
 }
 @media print{.press-wait[role=status],.reading-night{display:none}}
 

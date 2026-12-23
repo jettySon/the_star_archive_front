@@ -530,8 +530,27 @@ test('the letter sends the question with its three positions and only reopens th
   reveal.querySelectorAll('.or-row button')[1].click();
   await delay(0);
   assert.match(reveal.querySelector('.or-note').textContent,/놓치고 있는 점/);
+  const send=w.fetch;
+  let deliver;
+  const pending=new Promise(resolve=>{deliver=resolve});
+  w.fetch=async(...args)=>{await pending;return send(...args)};
   reveal.querySelector('.constellation-action').click();
+  const loader=await wait('.letter-night');
+  assert.equal(loader.querySelector('[role=status] strong').textContent,'세 장의 카드를 읽고 있어요');
+  assert.equal(loader.querySelectorAll('.letter-mail img').length,2);
+  assert.deepEqual([...loader.querySelectorAll('.letter-face')].map(img=>img.src),faces.map(img=>img.src));
+  assert.equal(find('.report blockquote'),null);
+  assert.ok(find('#printReport').disabled);
+  deliver();
   await wait('.report .reading-credit');
+  w.fetch=send;
+  assert.equal(find('.letter-night'),null);
+  assert.equal(find('#links .active').textContent,'고민 상담');
+  assert.equal(find('#printReport').disabled,false);
+  assert.equal(find('.report blockquote').textContent,prompt);
+  assert.equal(find('.report .letter-question'),null);
+  assert.equal(find('.report .daily-evidence').open,false);
+  assert.match(find('.letter-ending').textContent,/실천 문장/);
   assert.equal(w.localStorage.length,2);
   assert.deepEqual(savedProfile(w),reader);
   const rows=Array.from(doc.querySelectorAll('.report article'));
@@ -563,8 +582,11 @@ test('the letter sends the question with its three positions and only reopens th
     assert.equal(faces[i].dataset.reversed,String(c.reversed));
     assert.ok(row.querySelector('img').src.endsWith('/'+c.id+'.webp'));
     assert.ok(row.textContent.includes(c.reversed?'역방향':'정방향'));
-    assert.ok(row.textContent.includes('본문 '+c.id));
-    assert.ok(row.textContent.includes('실천 '+c.id));
+    row.querySelector('button').click();
+    const chapter=find('#letter-part-'+i);
+    assert.equal(doc.activeElement,chapter);
+    assert.ok(chapter.textContent.includes('본문 '+c.id));
+    assert.ok(chapter.textContent.includes('실천 '+c.id));
   });
   find('#records').click();
   (await wait('.entry')).click();
@@ -574,6 +596,33 @@ test('the letter sends the question with its three positions and only reopens th
   assert.equal(calls.length,1);
   find('#returnEdition').click();
   assert.equal(doc.body.className,'home');
+});
+
+test('a long letter stays folded after retrying with the same cards',async t=>{
+  const {find,wait,fill,w,calls}=await open(t,'oracle','',withProfile(reader));
+  const question='새로운 취미를 시작할까요? '.repeat(12).slice(0,160);
+  await fill('#question',question);
+  find('#questionForm').requestSubmit();
+  (await wait('.obs-next')).click();
+  (await wait('.sp-controls button:last-child')).click();
+  (await wait('.sp-finish .constellation-action')).click();
+  const send=w.fetch;
+  let first;
+  w.fetch=async(path,opts)=>{first=opts.body;return {ok:false}};
+  (await wait('.or-reveal .constellation-action')).click();
+  const retry=await wait('#letter-copy .press-wait button');
+  assert.equal(find('.letter-night'),null);
+  assert.ok(find('#printReport').disabled);
+  w.fetch=send;
+  retry.click();
+  await wait('.letter-lead');
+  assert.equal(first,JSON.stringify(calls[0][1]));
+  const prompt=find('.letter-question');
+  assert.equal(prompt.open,false);
+  prompt.querySelector('summary').click();
+  assert.equal(prompt.open,true);
+  assert.equal(prompt.querySelector('blockquote').textContent,question.trim());
+  assert.ok(!JSON.stringify(w.localStorage).includes(question.trim()));
 });
 
 test('three successful letters per IP survive a refresh, failure and profile switching',async t=>{

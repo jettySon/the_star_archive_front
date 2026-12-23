@@ -1,0 +1,131 @@
+/* The selected cards stay in the night sky until the letter arrives. */
+body.edition:has(.letter-night)>header,.pages:has(.letter-night)>button,.pages #printReport:disabled{display:none}
+.pages:has(.letter-night),.report:has(.letter-night){max-width:none;padding:0;border:0;margin:0}
+.letter-night{padding-block:86px 11svh}
+.letter-night .press-wait[role=status]{gap:clamp(22px,5svh,68px)}
+.letter-night .press-wait[role=status] strong{font-size:clamp(18px,min(5.5vw,3.4svh),33px);padding:0 5vw;text-wrap:balance}
+.letter-scene{
+  width:min(94vw,66svh,650px);aspect-ratio:4/3;position:relative;display:grid;place-items:center;
+  background:radial-gradient(ellipse closest-side,#cda46545,#31454835 70%,transparent)
+}
+.letter-scene>span{position:absolute;bottom:105%;font:15px Georgia,serif;letter-spacing:.27em}
+.letter-scene svg{position:absolute;inset:0;width:100%;height:100%;opacity:.74}
+.letter-hand{display:flex;width:78%;gap:6%;justify-content:center}
+.letter-face{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:5% / 3.33%}
+.letter-face[data-reversed=true]{rotate:180deg}
+.letter-hand img{width:29%;box-shadow:0 0 0 1px #edc68c,0 10px 26px #000b,0 0 26px #e6b96138}
+.letter-hand img:first-child{transform:rotate(-10deg);translate:0 6%}
+.letter-hand img:last-child{transform:rotate(10deg);translate:0 6%}
+.letter-mail{position:absolute;top:65%;width:36%;filter:drop-shadow(0 8px 10px #040709bd)}
+.letter-mail img:first-child{width:100%;display:block}
+.letter-mail img+img{position:absolute;top:44%;left:38%;width:24%}
+.letter-scene i{
+  position:absolute;background:#fff2bc;width:2.7%;aspect-ratio:1;
+  clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);
+  transform:rotate(var(--angle)) translateY(-1320%)
+}
+@keyframes mail-in{from{opacity:0;transform:translateY(20%) scale(.9)}}
+@keyframes mail-light{
+  0%{transform:rotate(var(--angle)) translateY(-1540%) scale(.15);opacity:0}
+  25%{transform:rotate(var(--angle)) translateY(-1260%) scale(1.18);opacity:1}
+  70%,100%{transform:translateY(790%) rotate(var(--angle)) scale(.38);opacity:0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .letter-mail{animation:mail-in 1.2s ease-out 1s both}
+  .letter-scene i{animation:mail-light 4.32s ease-in var(--delay) infinite}
+}
+@media(max-height:530px){
+  .letter-night{padding-block:62px 12px}
+  .letter-scene{width:min(84vw,59svh)}
+  .letter-scene>span{display:none}
+  .letter-night .press-wait[role=status]{gap:10px}
+}
+
+/* Stationery, postage and the reply. */
+.pages:has(.kind3):not(:has(.letter-night)){padding:clamp(16px,3vw,48px) 2vw 36px}
+.report.kind3:not(:has(.letter-night)){
+  position:relative;isolation:isolate;max-width:900px;text-align:left;margin:auto;
+  padding:clamp(30px,5vw,72px) clamp(22px,7vw,92px);font:400 16px/1.75 var(--ko);
+  color:#312319;--rule:#88512255;--sepia:#735132;--accent:#862d1d;
+  overflow-wrap:anywhere;word-break:keep-all
+}
+.report.kind3:not(:has(.letter-night))::before{
+  content:"";position:absolute;inset:0;z-index:-1;border:16px solid transparent;
+  border-image:url(assets/press/stationery.webp) 28 fill / 18px stretch;
+  filter:drop-shadow(0 4px 7px #64391626);pointer-events:none
+}
+.letter-heading{position:relative;padding:0 0 clamp(18px,2vw,28px);border-bottom:3px double var(--rule)}
+.letter-kicker,.letter-role i,.letter-scene>span{font-family:Georgia,serif}
+.letter-kicker{color:var(--accent);letter-spacing:.22em;font-size:14px}
+.letter-heading h1{margin:12px 0 9px;font:700 clamp(25px,3.55vw,45px)/1.34 var(--ko);letter-spacing:-.065em}
+.letter-date{font:14px/1.7 var(--ko);color:var(--sepia)}
+.letter-post{position:absolute;top:-4%;right:0;width:clamp(115px,21%,165px);height:auto;aspect-ratio:1.5;pointer-events:none}
+.letter-post img{width:48%;position:absolute;right:0;top:6%;rotate:6deg}
+.letter-post svg{position:absolute;inset:12% 0 0 -7%;width:100%;rotate:-12deg;color:#533a24;opacity:.82;stroke-width:1.5}
+.letter-post text{font:bold 11px Georgia,serif;letter-spacing:1px;text-anchor:middle;stroke:none;fill:currentColor}
+.kind3 blockquote,.letter-question{
+  margin:1.3em 0 0;color:#64482e;font:400 16px/1.7 var(--ko);letter-spacing:-.025em
+}
+.kind3 blockquote{padding-left:1em;border-left:2px solid #ac8159;white-space:pre-line}
+.letter-question blockquote{margin:.45em 0 0}
+.letter-question summary{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.letter-question summary span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:400}
+.letter-question[open] summary span{display:none}
+.kind3 .letter-answer{padding:clamp(24px,3vw,38px) 0 0}
+.kind3 :is(.letter-answer,.letter-ending) h2,.kind3 .letter-divider{
+  font:700 16px/1.6 var(--ko);letter-spacing:.04em;margin:0 0 .7em;color:var(--sepia)
+}
+.kind3 .letter-lead{font:400 clamp(17px,1.6vw,21px)/1.85 var(--ko);letter-spacing:-.03em;margin:0}
+.letter-lead strong{display:block;font-size:clamp(22px,2.45vw,32px);letter-spacing:-.05em;line-height:1.55;margin-bottom:.32em;text-wrap:pretty}
+.letter-spread{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,44px);margin:clamp(32px,4vw,55px) 0;text-align:center;break-inside:avoid}
+.letter-spread button{display:block;font:inherit;width:100%}
+.letter-spread .letter-face{max-width:174px;width:88%;margin:14px auto;box-shadow:0 0 0 1px #6a482a,0 5px 10px #61341936}
+.letter-spread button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.letter-role,.letter-caption{font:700 16px/1.5 var(--ko);letter-spacing:-.03em}
+.letter-role{color:var(--sepia)}
+.letter-role i{font-size:1.04em;margin-right:.6em;font-weight:400}
+.letter-caption{display:block}
+.letter-caption small{display:block;font-size:14px;color:var(--sepia)}
+.kind3 .letter-divider{display:flex;align-items:center;gap:1em;text-align:center;margin:0}
+.letter-divider::before,.letter-divider::after{content:"";height:1px;background:var(--rule);flex:1}
+.letter-chapter{padding:clamp(24px,3vw,39px) 0;scroll-margin:32px;break-inside:avoid}
+.letter-chapter+.letter-chapter{border-top:1px solid var(--rule)}
+.letter-chapter:focus-visible{outline:1px dotted #8e5b34;outline-offset:5px}
+.letter-chapter h3{font:700 clamp(21px,2vw,27px)/1.48 var(--ko);letter-spacing:-.045em;margin:.38em 0}
+.letter-chapter p,.letter-ending p{font:400 clamp(16px,1.5vw,19px)/1.85 var(--ko);margin:0}
+.letter-chapter .letter-sign{margin-top:.7em;color:#594027}
+.letter-ending{border-block:3px double var(--rule);padding:clamp(26px,3vw,40px) 0;break-inside:avoid}
+.kind3 .letter-ending h2,.letter-ending p{color:var(--accent)}
+.letter-ending p{font-size:clamp(19px,1.85vw,25px);font-weight:700;letter-spacing:-.035em}
+.letter-ending div{display:flex;justify-content:end;align-items:center;gap:12px;margin-top:1.25em;color:var(--sepia)}
+.letter-ending img{width:56px;mix-blend-mode:multiply}
+.kind3>.daily-evidence{margin:1em 0}
+.kind3 summary{cursor:pointer;min-height:44px;align-content:center;font:700 16px/1.65 var(--ko);color:#6b4326}
+.letter-question summary::after{content:"＋";margin-left:auto}
+.letter-question[open] summary::after{content:"−"}
+.kind3>.daily-evidence p{font:400 16px/1.8 var(--ko);margin:.7em 0}
+.kind3 :is(.reading-credit,.fineprint){font:400 14px/1.7 var(--ko);margin:0;color:var(--sepia)}
+@media(max-width:700px){
+  .letter-spread .letter-face{width:98%}
+  .letter-spread .letter-role,.letter-caption{font-size:clamp(13px,3.5vw,16px)}
+  .letter-spread .letter-role i{display:block;margin:0 0 4px}
+  .letter-post{width:100px}
+}
+@media(max-width:480px){
+  .letter-post{top:-6px;width:86px}
+  .letter-heading h1{margin-top:34px}
+  .letter-question,.kind3 blockquote{font-size:15px}
+  .letter-caption small{font-size:13px}
+}
+@media print{
+  .pages:has(.kind3):not(:has(.letter-night)),.report.kind3:not(:has(.letter-night)){padding:0;max-width:none}
+  .report.kind3::before,.letter-question summary{display:none}
+  .letter-question::details-content{display:block;content-visibility:visible}
+  .letter-heading h1{font-size:24pt}
+  .letter-spread{margin:18pt 0}
+  .letter-spread .letter-face{max-width:30mm}
+  .letter-spread button{opacity:1}
+  .kind3 .letter-lead,.letter-chapter p,.letter-ending p{font-size:12pt}
+  .letter-chapter,.letter-ending{padding:12pt 0}
+  .kind3 .letter-divider{break-after:avoid}
+}

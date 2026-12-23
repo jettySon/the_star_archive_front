@@ -23,17 +23,10 @@
 .inkButton,.plain{margin:20px 8px 0 0;padding:15px 20px;font-size:16px}
 .inkButton{color:var(--paper);background:var(--ink);outline:1px solid var(--paper);outline-offset:-5px}
 .inkButton:focus-visible{outline-offset:3px;outline-color:#a82b08}
-.report{border-block:3px double;padding:36px 0;text-align:left;max-width:850px;margin:auto}
-.report>p{margin:18px 0}
-.report article{display:grid;grid-template-columns:clamp(78px,11vw,130px) 1fr;gap:4vw;align-items:center;padding:24px 0;border-top:1px solid #66411d77;break-inside:avoid}
-.report article img{width:100%;border:3px double}
-.report h3{margin:.4em 0;font-size:clamp(21px,2vw,30px);letter-spacing:-.05em}
 .months{display:grid;grid-template-columns:repeat(3,1fr);gap:25px 20px;margin-top:26px}
 .months section{border-top:1px solid;padding-top:14px;break-inside:avoid}
 .months b{color:var(--accent)}
 .months p{font-size:14px;margin-top:8px}
-.report blockquote{margin:1.4em 0;padding:1.2em;border-left:2px solid var(--accent);background:#fff5e484;font-size:20px;overflow-wrap:anywhere}
-.kind3{background:url(assets/press/seal.webp) no-repeat right 1em top 1.2em/7%;padding-inline:4%}
 #modal{max-height:88svh;overflow:auto}
 @media(max-width:1040px){
  #links{gap:1.5vw;font-size:13px}
@@ -50,7 +43,6 @@
  .pages p{font-size:15px}
  .pages .plain,.pages .inkButton{font-size:14px;padding:14px 10px}
  .months{grid-template-columns:repeat(2,1fr)}
- .report article{align-items:start}
 }
 #questionForm:before,#questionForm:after{
   content:"";position:absolute;inset:0;z-index:-1;background:url(assets/press/stationery.webp) center/100% 100% no-repeat;
@@ -686,14 +678,11 @@ body.sky>header{display:none}
 
 /* Printed text for the daily card and the three-card letter. */
 #daily-copy{outline:none}
-.daily-prose,.report #letter-copy{word-break:keep-all;overflow-wrap:anywhere}
-.daily-prose .reading-credit,.report .reading-credit{display:block;margin:1em 0 .4em;color:#8b351e;font:600 13px/1.6 var(--ko);letter-spacing:.05em}
+.daily-prose{word-break:keep-all;overflow-wrap:anywhere}
+.daily-prose .reading-credit{display:block;margin:1em 0 .4em;color:#8b351e;font:600 13px/1.6 var(--ko);letter-spacing:.05em}
 .daily-prose h3{font:600 16px/1.6 var(--ko);color:#873219;margin:1.35em 0 .3em}
 .spread .daily-prose h3+p{margin-top:0}
 .spread .astro{gap:.75em 1.5em;flex-wrap:wrap}
-#letter-copy>p,.report .daily-evidence{margin:1.1em 0}
-.report .letter-step{margin-top:.85em;color:var(--accent)}
-.report .letter-lead{font-size:clamp(17px,1.45vw,20px);margin:.5em 0 1.5em}
 #letterNote{word-break:keep-all}
 #letterNote span{white-space:nowrap}
 :is(#daily-copy,#letter-copy) .press-wait button{font:inherit;color:#873219;text-decoration:underline;padding:.4em}
