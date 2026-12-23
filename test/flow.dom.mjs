@@ -123,7 +123,8 @@ test('home on a pending report leaves the spread and keeps the saved draw',async
   await wait('body.home #cover[data-edition="0"]');
   assert.equal(find('.sp-page'),null);
   assert.deepEqual(savedProfile(w),reader);
-  find('#past').click();
+  find('#personal').click();
+  (await wait('#profile-history')).click();
   assert.match((await wait('.entry')).textContent,/신년 운세/);
 });
 
@@ -135,25 +136,52 @@ test('a returning reader skips input, can edit the saved profile and erase it',a
   assert.equal(app.w.press.readerTime(),reader.readerTime);
   app.find('.obs-top [aria-label="별도서관 홈"]').click();
   await app.wait('body.home');
+  assert.equal(app.find('#personal span').textContent,reader.name);
+  assert.ok(app.find('#personal .reader-portrait'));
   app.find('#personal').click();
+  assert.match(app.find('.profile-heading').textContent,/가상 독자.*양자리/s);
+  assert.match(app.find('.profile-facts').textContent,/1997년 4월 12일.*오후 3시 40분/s);
+  assert.equal(app.find('.profile-settings').open,false);
+  assert.equal(app.find('#person'),null);
+  app.find('#edit-profile').click();
   assert.equal((await app.wait('#nickname')).value,reader.name);
   assert.equal(app.find('#birth').value,reader.date);
   assert.equal(app.find('#birth-time').value,reader.readerTime);
+  app.find('#nickname').value='저장하지 않음';
+  app.find('#cancel-edit').click();
+  assert.deepEqual(savedProfile(app.w),reader);
+  assert.equal(app.doc.activeElement.id,'edit-profile');
+  app.find('#edit-profile').click();
   app.find('#nickname').value='가상 별명';
   app.find('#birth-time').value='00:00';
   app.find('#person').requestSubmit();
   const updated=savedProfile(app.w);
   assert.deepEqual(updated,{...reader,name:'가상 별명',readerTime:'00:00'});
+  assert.match(app.find('.profile-facts').textContent,/오전 12시 00분/);
+  assert.match(app.find('.profile-status').textContent,/저장했어요/);
+  await delay(10);
+  assert.equal(app.find('#personal span').textContent,updated.name);
 
   const again=await open(t,'daily','',withProfile(updated));
   again.find('#personal').click();
+  again.find('#edit-profile').click();
   assert.equal((await again.wait('#birth-time')).value,'00:00');
+  again.find('#time-unknown').click();
+  assert.ok(again.find('#birth-time').disabled);
+  again.find('#person').requestSubmit();
+  assert.equal(savedProfile(again.w).readerTime,'');
+  assert.match(again.find('.profile-facts').textContent,/모름/);
+  again.find('.profile-settings summary').click();
+  again.w.confirm=()=>false;
+  again.find('#clear-profile').click();
+  assert.equal(savedProfile(again.w).name,updated.name);
   again.w.confirm=()=>true;
-  again.find('#person + .entry').click();
+  again.find('#clear-profile').click();
   assert.equal(again.w.localStorage.length,0);
   assert.equal(again.w.press.snapshot().birth,'');
   assert.equal(again.w.press.readerTime(),'');
-  await delay(0);
+  await again.wait('#personal img');
+  assert.ok(!again.find('#personal .reader-portrait'));
   again.find('#admit').click();
   assert.equal((await again.wait('#reader-who')).value,'');
 });
@@ -170,6 +198,8 @@ test('invalid and unavailable storage leave manual entry and reading usable',asy
   blocked.find('#nickname').value=reader.name;
   blocked.find('#birth').value=reader.date;
   blocked.find('#person').requestSubmit();
+  assert.match(blocked.find('.profile-status').textContent,/이 탭에서만/);
+  blocked.find('#modal .close').click();
   await delay(0);
   blocked.find('#admit').click();
   await blocked.wait('.obs-next');
@@ -200,7 +230,8 @@ test('daily loading shows the orbit, retries the same draw and never revives cle
   await wait('body.home');
   find('#personal').click();
   w.confirm=()=>true;
-  (await wait('#person + .entry')).click();
+  (await wait('.profile-settings summary')).click();
+  find('#clear-profile').click();
   complete();
   await delay(20);
   assert.equal(w.localStorage.length,0);
@@ -331,7 +362,8 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   await restored.wait('body.home');
   restored.find('#personal').click();
   restored.w.confirm=()=>true;
-  (await restored.wait('#person + .entry')).click();
+  (await restored.wait('.profile-settings summary')).click();
+  restored.find('#clear-profile').click();
   assert.equal(restored.w.localStorage.length,0);
   const sameIP=await open(t,'daily','',next=>networks.set(next,networks.get(w)));
   assert.match(sameIP.find('#admit').textContent,/이용 안내 보기/);
@@ -567,8 +599,10 @@ test('three successful letters per IP survive a refresh, failure and profile swi
   await delay(10);
   for(const [name,remaining] of [['다른 독자',0],[reader.name,0]]){
     again.find('#personal').click();
+    again.find('#edit-profile').click();
     (await again.wait('#nickname')).value=name;
     again.find('#person').requestSubmit();
+    again.find('#modal .close').click();
     await delay(10);
     assert.equal(again.w.press.snapshot().remaining,remaining);
   }
@@ -580,6 +614,59 @@ test('three successful letters per IP survive a refresh, failure and profile swi
   empty.w.dispatchEvent(new empty.w.Event('focus'));
   await empty.wait('#question');
   assert.equal(empty.w.press.snapshot().remaining,3);
+});
+
+test('the archive groups days and filters mixed spreads without touching saved data',async t=>{
+  const {w,doc,find,wait,calls}=await open(t,'','?view=history',withProfile(reader));
+  assert.equal((await wait('#archive-count')).textContent,'6건');
+  assert.ok(doc.querySelectorAll('#archive-list h3').length>=4);
+  assert.match(find('#archive-list h3').textContent,/오늘/);
+  assert.equal(find('.archive-copy span').textContent,'별 · 정방향');
+  assert.ok(find('.archive-hand .inverted'));
+  for(const [kind,total] of [[0,2],[1,1],[2,1],[3,2]]){
+    const filter=find('.archive-filters [data-kind="'+kind+'"]');
+    filter.click();
+    assert.equal(filter.getAttribute('aria-pressed'),'true');
+    assert.equal(doc.querySelectorAll('.archive-row').length,total);
+    assert.equal(find('#archive-count').textContent,total+'건');
+  }
+  assert.doesNotMatch(find('#archive-list').textContent,/가상 독자|1997-/);
+  const picked=doc.querySelectorAll('.archive-row')[1];
+  const image=picked.querySelector('img').src;
+  picked.querySelector('strong').click();
+  assert.equal((await wait('.report article img')).src,image);
+  assert.deepEqual(savedProfile(w),reader);
+  assert.equal(w.localStorage.length,1);
+  assert.equal(calls.length,0);
+});
+
+test('archive handles empty lists, another tab and navigation back to the reader card',async t=>{
+  const {w,find,wait,calls}=await open(t,'life','',withProfile(reader));
+  find('#personal').click();
+  find('#profile-history').click();
+  assert.equal(find('.archive-filters').hidden,true);
+  assert.match(find('.archive-empty').textContent,/아직 읽은 기록/);
+  find('#archive-back').click();
+  assert.equal(find('#modal').getAttribute('aria-labelledby'),'person-title');
+  assert.equal(w.document.activeElement.id,'profile-history');
+  find('#profile-history').click();
+  const at=Date.now(),key='star-archive.press.reading.v1.'+at;
+  w.localStorage.setItem(key,JSON.stringify({at,day:w.press.snapshot().date,card:17,reversed:false,
+    name:'<i>별</i>',date:reader.date,time:''}));
+  w.dispatchEvent(new w.StorageEvent('storage',{key}));
+  assert.equal((await wait('.archive-meta span')).textContent,'<i>별</i>');
+  assert.equal(find('.archive-meta i'),null);
+  find('.archive-filters [data-kind="3"]').click();
+  assert.match(find('.archive-empty').textContent,/고민 상담/);
+  find('.archive-empty button').click();
+  assert.equal(find('#archive-count').textContent,'1건');
+  w.localStorage.removeItem(key);
+  w.dispatchEvent(new w.StorageEvent('storage',{key}));
+  assert.equal(find('.archive-row'),null);
+  find('.archive-empty button').click();
+  await wait('#cover[data-edition="0"]');
+  assert.equal(find('#modal').open,false);
+  assert.equal(calls.length,0);
 });
 
 test('oracle deep link previews three cards without a question, history or an API request',async t=>{

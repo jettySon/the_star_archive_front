@@ -38,7 +38,14 @@ function esc(s){let e=document.createElement('span');e.textContent=s;return e.in
 const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})
 const zodiac=['염소','물병','물고기','양','황소','쌍둥이','게','사자','처녀','천칭','전갈','사수']
 function sign(d){let [,m,n]=d.split('-').map(Number);return (m-1+(n>=[20,19,21,20,21,21,23,23,23,23,22,22][m-1]))%12}
-function dialog(content){box.innerHTML='<button class="close" aria-label="닫기" onclick="box.close()">' +svg(32,32,path("M6 6L26 26M26 6L6 26"))+'</button>'+content;box.showModal()}
+function dialog(content,labelledBy){
+ if(labelledBy)box.setAttribute('aria-labelledby',labelledBy);
+ else box.removeAttribute('aria-labelledby');
+ box.innerHTML='<button class="close" aria-label="닫기" onclick="box.close()">' +svg(32,32,path("M6 6L26 26M26 6L6 26"))+'</button>'+content;
+ box.scrollTop=0;
+ if(!box.open)box.showModal();
+ else box.querySelector('.close').focus();
+}
 function restoreProfile(){
  profileMode='local';
  try{state.log=window.press.loadHistory(day())}catch{historyFailed=true}
@@ -82,6 +89,7 @@ function syncReadings(){
 window.addEventListener('storage',event=>{
  if(profileMode!=='local'||(event.key&&!event.key.startsWith('star-archive.press.')))return;
  syncReadings();
+ renderArchive(true);
  refreshUsage();
  window.dispatchEvent(new Event('press:usage'));
 });
@@ -94,27 +102,92 @@ function recordReading(record){
  if(pendingProfile)saveProfile();
  persistReading(record);
 }
-function profile(next=page){
- dialog(`<div class="registry"><img src="${asset('press/orbit.webp')}" alt=""><div><small>MY STAR ARCHIVE</small><h2 id="person-title">나의 하늘</h2></div></div>
+function profileSettings(){
+ const online=document.body.dataset.gpt==='enabled';
+ const hasData=!!(state.date||state.log.length);
+ return `<details class="profile-settings">
+   <summary>${hasData?'이용 안내 및 데이터 관리':'무료 이용 안내'}</summary>
+   <p>오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.${online?' 같은 와이파이를 쓰면 무료 이용 횟수가 공유될 수 있어요.':''}</p>
+   ${hasData?`<p>상담 질문 원문은 저장하지 않아요. 프로필을 수정해도 이전 기록에는 당시 정보가 남아요.</p>
+   <button type="button" id="clear-profile" onclick="clearData()">프로필과 기록 지우기</button>`:''}
+ </details>`;
+}
+function profile(next=page,justSaved=false){
+ if(!state.date)return editProfile(next);
+ const {name,date,readerTime}=state;
+ const {id,label}=window.press.signFor(date);
+ const [y,m,d]=date.split('-');
+ const [h,min]=readerTime.split(':');
+ const time=readerTime?(Number(h)<12?'오전 ':'오후 ')+(Number(h)%12||12)+'시 '+min+'분':'모름';
+ const notice=profileNotice()||(pendingProfile?'운세를 보면 이 브라우저에 저장돼요.':'');
+ const note=notice||(justSaved?'저장했어요.':'이 브라우저에 저장됨');
+ const edit=svg(24,24,path('M4 16L16 4L20 8L8 20L3 21ZM13 7L17 11M12 21H21'));
+ dialog(`<section class="profile-card">
+   <div class="profile-banner">
+     <div class="profile-heading">
+       <small>${svg(24,24,star(12,12,10))} 나의 열람증</small>
+       <h2 id="person-title" data-long="${name.length>6}">${esc(name)}${name.endsWith('님')?'':'<span> 님</span>'}</h2>
+       <div class="profile-sign">${label} <i lang="en">${window.press.signName(id)}</i></div>
+     </div>
+     <div class="profile-emblem" aria-hidden="true">
+       ${svg(144,144,'<g transform="translate(12 12) scale(3)">'+rays(72,18,2)+circ(20,20,17.4)+'</g>'+circ(72,72,62)+star(72,8,7)+star(72,136,7)+star(8,72,7)+star(136,72,7),'profile-rays')}
+       <svg class="reader-portrait" viewBox="${window.press.portraitBox(id)}"><image href="${asset('press/natal-zodiac.webp')}" width="1448" height="1086"/></svg>
+     </div>
+   </div>
+   <div class="profile-body">
+     <div class="profile-status"><span role="status">${notice?'':svg(20,20,circ(10,10,8)+path('M6 10L9 13L14 7'))}${note}</span>
+       <button id="edit-profile">${edit}프로필 수정</button>
+     </div>
+     <dl class="profile-facts">
+       <div><dt><img alt="" src="${asset('press/natal-calendar.svg')}">생년월일</dt><dd>${y}년 ${Number(m)}월 ${Number(d)}일</dd></div>
+       <div><dt><img alt="" src="${asset('press/natal-watch.svg')}">태어난 시간</dt><dd>${time}${readerTime?'<small>한국 시간</small>':''}</dd></div>
+     </dl>
+     <button id="profile-history" class="register">${icon(4)}읽은 기록 보기<img alt="" src="${asset('arrow.svg')}"></button>
+     ${profileSettings()}
+   </div>
+ </section>`,'person-title');
+ $('edit-profile').onclick=()=>editProfile(next);
+ $('profile-history').onclick=historyList;
+}
+function editProfile(next){
+ const editing=!!state.date;
+ dialog(`<div class="registry"><img src="${asset('press/orbit.webp')}" alt=""><div><small>MY STAR ARCHIVE</small><h2 id="person-title">${editing?'프로필 수정':'나의 하늘'}</h2></div></div>
    <form id="person" autocomplete="off">
      <label>이름<input id="nickname" required maxlength="12" placeholder="별명도 좋아요"></label>
      <label>생년월일<input id="birth" type="date" required min="1900-01-01" max="${day()}"></label>
-     <label>태어난 시간 (한국 시간, 모르면 비워 두세요)<input id="birth-time" type="time"></label>
-     <p>${profileNotice()||'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문 원문은 저장하지 않아요.'}</p>
-     <p>오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.${document.body.dataset.gpt==='enabled'?' 같은 와이파이를 쓰면 무료 이용 횟수가 공유될 수 있어요.':''}</p>
-     <button class="register">${profileNotice()?'계속하기':'저장하고 계속하기'} <img src="${asset('arrow.svg')}" alt=""></button>
-   </form>`+(state.date||state.log.length?'<button class="entry" onclick="clearData()">프로필과 기록 지우기</button>':''));
+     <div class="profile-clock"><label for="birth-time">태어난 시간 <small>한국 시간</small></label>
+       <label><input type="checkbox" id="time-unknown">모름</label></div>
+     <input id="birth-time" type="time">
+     <p>${profileNotice()||(editing?'수정해도 이전에 본 운세는 그대로 남아요.':'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문 원문은 저장하지 않아요.')}</p>
+     <div class="profile-actions">
+       ${editing?'<button type="button" id="cancel-edit">취소</button>':''}
+       <button class="register">${profileNotice()?'적용하기':editing?'변경사항 저장':'프로필 저장'}</button>
+     </div>
+   </form>`+(!editing?profileSettings():''),'person-title');
  $('nickname').value=state.name;
  $('birth').value=state.date;
- $('birth-time').value=state.readerTime;
+ const clock=$('birth-time'), unknown=$('time-unknown');
+ clock.value=state.readerTime;
+ unknown.checked=editing&&!state.readerTime;
+ clock.disabled=unknown.checked;
+ unknown.onchange=()=>{clock.disabled=unknown.checked};
+ if(editing){
+   $('cancel-edit').onclick=()=>{profile(next);$('edit-profile').focus()};
+   $('nickname').focus();
+ }
  $('person').onsubmit=e=>{
    e.preventDefault();
    const name=$('nickname').value.trim();
    if(!name){$('nickname').value='';$('nickname').focus();return}
    state.name=name;
    state.date=$('birth').value;
-   state.readerTime=$('birth-time').value;
+   state.readerTime=unknown.checked?'':clock.value;
    saveProfile();
+   if(next==='home'){
+     refreshCover();
+     profile(next,true);
+     return;
+   }
    box.close();
    if(typeof next==='function')next();
    else show(['result','edition'].includes(next)?'home':next);

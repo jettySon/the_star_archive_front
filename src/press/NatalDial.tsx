@@ -15,6 +15,12 @@ const portraits=[
   [181,899,360], [541,901,358], [904,901,356], [1266,901,354]
 ] as const;
 
+// Reuse the dial's engraving at both sizes of the reader's portrait.
+export function portraitBox(sign:number){
+  const [x,y,size]=portraits[(sign+9)%12];
+  return [x-size/2,y-size/2,size,size].join(' ');
+}
+
 export function ZodiacSource({asset}:{asset:(name:string)=>string}){
   return <image id="zodiac-print" href={asset('press/natal-zodiac.webp')} width="1448" height="1086"/>;
 }

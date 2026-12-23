@@ -7,6 +7,7 @@ import {Observatory} from './Observatory';
 import {DrawEdition,DrawProof} from './DrawProof';
 import {buttonProof} from './NatalAction';
 import {ReaderProof,readerDesign} from './ReaderProof';
+import {portraitBox,signName} from './NatalDial';
 import {birthDate,clockTime} from './reader-input.mjs';
 import {BookmarkButton} from './Bookmark';
 import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
@@ -25,6 +26,7 @@ type Cover={index:number;name:string;birth:string;year:string;date:string;shadow
 declare global {
   interface Window {
     press:{snapshot:()=>Cover;refreshUsage:()=>Promise<void>;restoreProfile:()=>void;profileNotice:()=>string;previewDaily:(sample:typeof dailySample&{previewLoading?:boolean})=>void;
+      previewHistory:(sample:typeof dailySample,annual:SpreadRecord,life:SpreadRecord)=>void;
       spreadRecord:(at:number)=>{gpt?:DetailedReading;limited?:boolean}|undefined;requestReading:(record:object,request:object)=>Promise<void>;
       signFor:(d:string)=>{id:number;label:string};
       openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[];roles?:string[]}[];
@@ -34,7 +36,7 @@ declare global {
   }
 }
 // The original poster and letter run in the classic script on the same page.
-const api=Object.assign(window.press,{directionLabel,savedReading,letterLimit,letterLimitTitle,letterLimitNote,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime});
+const api=Object.assign(window.press,{directionLabel,savedReading,letterLimit,letterLimitTitle,letterLimitNote,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime,portraitBox,signName});
 const {asset,editions}=api;
 const brands=[
   {key:'brand',name:'천체활판',en:'Celestial Press',domain:'celestialpress.kr',
@@ -129,7 +131,7 @@ function EnglishProof(){
   </main>;
 }
 
-const useOfficialLogo=!mark && !params.has('logo') && (!params.has('view')||params.get('view')==='observatory'||params.get('view')==='cards');
+const useOfficialLogo=!mark && !params.has('logo') && (!params.has('view')||['observatory','cards','history'].includes(params.get('view')??''));
 function ObservatoryLogo(){
   return <span className="signature observatory" role="img" aria-label="My Star Archive">
     {['wide','stack'].map(layout=>
@@ -358,7 +360,8 @@ function Press(){
     window.addEventListener('press:home',refresh);
     window.addEventListener('hashchange',sync);
     api.sync();
-    if(view==='loading'||(view==='report'&&params.get('spread')==='daily'))api.previewDaily({...dailySample,previewLoading:view==='loading'});
+    if(view==='history')api.previewHistory(dailySample,sampleSpread(deck,true,Number(year)),sampleSpread(deck,false,Number(date.slice(0,4))));
+    else if(view==='loading'||(view==='report'&&params.get('spread')==='daily'))api.previewDaily({...dailySample,previewLoading:view==='loading'});
     else if(view==='observatory'||view==='cards'||view==='report'){
       const spread=params.get('spread');
       api.sky(spread==='annual'?1:spread==='life'?2:spread==='oracle'&&view!=='report'?3:0);
@@ -456,8 +459,12 @@ function Press(){
         <button className="identity" aria-label="별도서관 홈" onClick={home}><Brand/></button>
         <div className="utilities">
           <button id="past" disabled={opening} onClick={api.historyList} aria-label="읽은 기록"><svg viewBox="0 0 28 32" width="21" height="25" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 2H24V29L15 23 6 29ZM3 4V27M9 5H21"/><path fill="currentColor" d="M15 8Q15 14 20 14Q15 14 15 20Q15 14 10 14Q15 14 15 8Z"/></svg><span>읽은 기록</span></button>
-          <button id="personal" disabled={opening} aria-label="내 프로필" aria-haspopup="dialog" onClick={api.profile}>
-            <img src={asset('press/cameo.webp')} alt=""/><span>내 프로필</span></button>
+          <button id="personal" disabled={opening} aria-label={cover.birth?'내 프로필 · '+cover.name:'내 프로필'}
+            aria-haspopup="dialog" aria-controls="modal" onClick={api.profile}>
+            {cover.birth?<><svg className="reader-portrait" aria-hidden="true" viewBox={portraitBox(api.signFor(cover.birth).id)}>
+              <image href={asset('press/natal-zodiac.webp')} width="1448" height="1086"/>
+            </svg><span>{cover.name}</span></>:<img src={asset('press/cameo.webp')} alt=""/>}
+          </button>
           <button id="contents" disabled={opening} aria-haspopup="dialog" aria-controls="directory"
             onClick={openDirectory}>목차 <i/></button>
         </div>

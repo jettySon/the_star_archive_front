@@ -56,6 +56,27 @@ window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,en
     entry={...sample,example:true,day:day(),at:Date.now()};
     show('result');
   },
+  previewHistory(sample,annual,life){
+    if(profileMode!=='preview')return;
+    const {name,date,time,card}=sample;
+    const example=(hours,fields)=>{
+      const at=Date.now()-hours*3600000;
+      const day=new Date(at).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+      const record={name,date,time,at,day,example:true,...fields};
+      if(record.spread)record.spread={...record.spread,at,example:true};
+      if(record.draw)record.phase=lunarState(new Date(at)).index;
+      return record;
+    };
+    state.log=[
+      example(0,{card,reversed:false}),
+      example(1,{kind:3,draw:[18,6,19],reversed:[false,false,false]}),
+      example(24,{kind:1,year:annual.year,spread:annual}),
+      example(48,{card:10,reversed:true}),
+      example(72,{kind:2,year:life.year,spread:life}),
+      example(73,{kind:3,draw:[3,11,20],reversed:[false,false,true]})
+    ];
+    historyList();
+  },
   saveDaily(card,reversed){
     syncReadings();
     entry=profileReading(0);
@@ -77,7 +98,7 @@ window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,en
     syncReadings();
     if(edition===1)annualChoice=record.year;
     const saved=profileReading(edition,record.year);
-    if(saved){openRecord(state.log.indexOf(saved));return false}
+    if(saved){openRecord(saved);return false}
     if(usedOnIP(edition,record.year)){showUsageLimit();return false}
     recordReading({name:state.name,date:state.date,time:state.readerTime,kind:edition,
       day:day(),year:record.year,spread:record});

@@ -83,22 +83,123 @@ function bookmarkIcon(i){
 function startEdition(){
   syncReadings();
   const saved=profileReading();
-  if(saved)openRecord(state.log.indexOf(saved));
+  if(saved)openRecord(saved);
   else if(usedOnIP()||(edition===3&&!lettersRemaining()))showUsageLimit();
   else if(!state.date)return false;
   else show('sky');
   return true;
 }
-function historyList(){
-  dialog('<h2>읽은 기록</h2>'+(historyFailed?'<p>브라우저에 저장하지 못한 기록이 있어요.</p>':'')+(state.log.map((r,i)=>{
-    const label=editions[r.kind||0].name;
-    const detail=r.kind===3?r.name:r.kind===1?r.year+'년 · '+r.name:r.kind===2?r.name:r.name+' · '+window.press.deck[r.card].name_ko;
-    return '<button class="entry" onclick="openRecord('+i+')">'+r.day+'<br>'+label+' · '+esc(detail)+arrow(pref.arrow)+'</button>';
-  }).join('')||'<p>아직 펼쳐 본 판본이 없어요.</p>'));
+const recordClock=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+const archiveDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
+const recordTime=r=>r.spread?.at??r.at;
+function archiveRow(r){
+  const kind=r.kind??0;
+  const cards=kind===3?r.draw:kind?r.spread.picks:[r.card];
+  const directions=kind===3?r.reversed:kind?r.spread.reversed:[r.reversed];
+  const cardName=window.press.deck[cards[0]].name_ko;
+  const title=(kind===1?r.year+'년 ':'')+editions[kind].name;
+  const detail=cards.length===1?cardName+' · '+window.press.directionLabel(directions[0]):cardName+' 외 '+(cards.length-1)+'장';
+  const status=pendingReadings.has(r)?'해석 중':r.gpt||r.example?'':'카드만 저장';
+  const images=cards.slice(0,3).map((card,i)=>
+    '<img loading="lazy" alt="" src="'+dailyArt({card})+'" class="'+(directions[i]?'inverted':'')+'">').join('');
+  return `<button class="entry archive-row" data-at="${recordTime(r)}">
+    <span class="archive-hand" aria-hidden="true">${images}</span>
+    <span class="archive-copy"><strong>${title}</strong><span>${detail}</span></span>
+    <span class="archive-meta"><span>${esc(r.name)}</span><time>${recordClock.format(recordTime(r))}</time>
+      ${status?'<small>'+status+'</small>':''}</span>
+    ${svg(20,20,path('M7 4L13 10L7 16'))}
+  </button>`;
 }
-function openRecord(i){
+
+function historyList(){
+  const fromProfile=box.open&&!!box.querySelector('.profile-card');
+  syncReadings();
+  const back=fromProfile?`<button id="archive-back">${svg(20,20,path('M13 4L7 10L13 16'))}나의 열람증</button>`:
+    `<small lang="en">${icon(4)} THE ARCHIVE</small>`;
+  dialog(`<section class="reading-archive">
+    <div class="archive-banner">${back}<h2 id="archive-heading">읽은 기록</h2><span id="archive-count" role="status"></span></div>
+    <div class="archive-filters" role="group" aria-label="운세 종류">
+      ${['전체','오늘','신년','종합','상담'].map((text,i)=>
+        `<button type="button" data-kind="${i-1}" aria-label="${i?editions[i-1].name:'전체'}" aria-pressed="${!i}">${text}</button>`).join('')}
+    </div>
+    <div id="archive-list"></div>
+    <div class="archive-note"></div>
+  </section>`,'archive-heading');
+  if(fromProfile)$('archive-back').onclick=()=>{profile();$('profile-history').focus()};
+  const filters=box.querySelector('.archive-filters');
+  filters.onclick=event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    // Keep the controls in place as the filtered list gets shorter.
+    const panel=filters.parentElement;
+    if(button.dataset.kind==='-1')panel.style.removeProperty('--archive-height');
+    else if(!panel.style.getPropertyValue('--archive-height'))panel.style.setProperty('--archive-height',panel.offsetHeight+'px');
+    filters.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+    button.setAttribute('aria-pressed','true');
+    renderArchive();
+  };
+  $('archive-list').onclick=event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    if(!button.dataset.at){
+      if(state.log.length){
+        const all=filters.querySelector('button');
+        all.click();
+        all.focus();
+      }else{
+        box.close();
+        selectEdition(0);
+        requestAnimationFrame(()=>$('admit')?.focus());
+      }
+      return;
+    }
+    // A record may have moved while another tab saved a result.
+    const item=state.log.find(r=>recordTime(r)===Number(button.dataset.at));
+    if(item)openRecord(item);
+    else renderArchive();
+  };
+  renderArchive();
+}
+function renderArchive(preserve=false){
+  const list=$('archive-list');
+  if(!list||!box.open)return;
+  const filters=box.querySelector('.archive-filters');
+  if(!state.log.length){
+    filters.parentElement.style.removeProperty('--archive-height');
+    filters.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+    filters.querySelector('button').setAttribute('aria-pressed','true');
+  }
+  const filter=Number(filters.querySelector('[aria-pressed=true]').dataset.kind);
+  const items=state.log.filter(r=>filter===-1||(r.kind??0)===filter);
+  const scroll=preserve?list.scrollTop:0;
+  const focused=preserve&&list.contains(document.activeElement)?document.activeElement.dataset.at:null;
+  const today=day();
+  filters.hidden=!state.log.length;
+  $('archive-count').textContent=items.length+'건';
+  box.querySelector('.archive-note').textContent=historyFailed||profileMode==='unavailable'
+    ?'일부 기록은 이 탭에서만 볼 수 있어요.':profileMode==='preview'?'미리보기 · 예시 기록이에요.':'기록은 이 브라우저에만 저장돼요.';
+  let last='';
+  list.innerHTML=items.map(r=>{
+    let heading='';
+    if(last!==r.day){
+      last=r.day;
+      const label=(today===last?'오늘 · ':'')+(last.slice(0,4)===today.slice(0,4)?'':last.slice(0,4)+'년 ')+
+        archiveDate.format(new Date(last+'T00:00:00Z'));
+      heading='<h3><time datetime="'+last+'">'+label+'</time></h3>';
+    }
+    return heading+archiveRow(r);
+  }).join('')||`<div class="archive-empty">
+    <img src="${asset('press/orbit.webp')}" alt="">
+    <strong>${state.log.length?'아직 '+editions[filter].name+' 기록이 없어요':'아직 읽은 기록이 없어요'}</strong>
+    ${state.log.length?'':'<p>운세를 읽거나 상담을 받으면 여기에 모아둘게요.</p>'}
+    <button>${state.log.length?'전체 기록 보기':'오늘의 운세로 가기'}${arrow(0)}</button>
+  </div>`;
+  list.scrollTop=scroll;
+  if(focused)(list.querySelector('[data-at="'+focused+'"]')??filters.querySelector('[aria-pressed=true]')).focus({preventScroll:true});
+}
+function openRecord(record){
   box.close();
-  entry=state.log[i];
+  entry=record;
   selectEdition(entry.kind||0);
   if(entry.spread){
     show('sky',{...entry.spread,reader:entry.name,birth:entry.date,time:entry.time||''});
@@ -179,6 +280,7 @@ function requestReading(record,request){
     const task=navigator.locks?navigator.locks.request('star-archive.press.'+(record.kind||0),run):run();
     pendingReadings.set(record,task.catch(()=>{}).finally(()=>{
       pendingReadings.delete(record);
+      renderArchive(true);
       window.dispatchEvent(new Event('press:usage'));
     }));
   }

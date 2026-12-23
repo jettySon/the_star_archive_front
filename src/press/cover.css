@@ -124,8 +124,20 @@ body:has(#directory[open]){overflow:hidden}
 .utilities{gap:1.3em;font-size:clamp(15px,min(1.55vw,2.8svh),30px)}
 .utilities button{min-height:44px;gap:.75em}
 #past span,#personal span{display:none}
+#past{min-width:44px;justify-content:center}
+@media(min-width:960px){
+  #past{gap:.42em}
+  #past span{display:block;font-size:.85em}
+}
 #personal{width:2.95em;aspect-ratio:1;justify-content:center}
 #personal img{width:100%;mix-blend-mode:multiply}
+.reader-portrait{display:block;overflow:hidden;border-radius:50%;background:#ffe5ae;aspect-ratio:1}
+#personal .reader-portrait{width:76%;box-shadow:0 0 0 1px #5b452a,0 0 0 3px #f9e3b9,0 0 0 4px #503922}
+@media(min-width:680px){
+  #personal:has(.reader-portrait){width:auto;aspect-ratio:auto;gap:.72em}
+  #personal .reader-portrait{width:2.1em}
+  #personal span{display:block;max-width:7em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.85em}
+}
 #contents i{display:block;width:2.2em;height:.44em;border-block:1.6px solid}
 .pager{
   position:absolute;bottom:2.5%;right:2.7%;z-index:3;
