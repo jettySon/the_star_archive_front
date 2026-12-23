@@ -1,6 +1,8 @@
 import {useLayoutEffect,useRef,type CSSProperties} from 'react';
-import {cardNote} from './reversed-notes.mjs';
+import {drawNotes} from './draw-notes.mjs';
+import symbols from '../../assets/card-symbols.json';
 import {directionLabel} from './draw-deck.mjs';
+import {enterReading} from './revealReading';
 import {PlateArrow} from './ObservatoryMarks';
 
 type Props={
@@ -9,6 +11,7 @@ type Props={
   reversed:boolean;
   start:DOMRect|null;
   reset:()=>void;
+  publish?:()=>void;
 };
 
 const rays=Array.from({length:180},(_,i)=>{
@@ -35,10 +38,10 @@ function Astrolabe(){
   </svg>;
 }
 
-export function DrawReveal({card,image,reversed,start,reset}:Props){
+export function DrawReveal({card,image,reversed,start,reset,publish}:Props){
   const entry=useRef<HTMLDivElement>(null);
   const heading=useRef<HTMLDivElement>(null);
-  const note=cardNote(card.id,reversed);
+  const note=drawNotes[card.id as keyof typeof drawNotes];
   useLayoutEffect(()=>{
     heading.current?.focus({preventScroll:true});
     const node=entry.current!;
@@ -68,12 +71,13 @@ export function DrawReveal({card,image,reversed,start,reset}:Props){
     <div className="dp-reveal-name" ref={heading} tabIndex={-1} role="heading" aria-level={1}>
       <small lang="en">{note.title}</small>
       <strong style={{'--letters':card.name_ko.length} as CSSProperties}>{card.name_ko}<i/></strong>
-      <span>{directionLabel(reversed)} · {note.meaning}</span>
+      <span>{directionLabel(reversed)}</span>
     </div>
     <div className="dp-reveal-text">
       <div><span>천체 모티프</span><b>{note.motif}</b></div>
-      <p>{note.text}</p>
+      <p>{symbols[card.id as keyof typeof symbols].join(' · ')}</p>
     </div>
-    <button className="dp-return" onClick={reset}><PlateArrow/>다시 고르기</button>
+    {publish?<button className="dp-return constellation-action constellation-action--primary" onClick={()=>enterReading(()=>{if(entry.current)publish()})}>오늘의 운세 읽기<PlateArrow/></button>
+      :<button className="dp-return" onClick={reset}><PlateArrow/>다시 고르기</button>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import {DailyEdition,dailySample,type DailyProps} from './DailyEdition';
 import {ReportCoverProof} from './ReportCoverProof';
 import deck from '../../assets/cards.json';
 import {sampleSpread} from './report.mjs';
@@ -6,29 +7,33 @@ import {Observatory} from './Observatory';
 import {DrawEdition,DrawProof} from './DrawProof';
 import {buttonProof} from './NatalAction';
 import {ReaderProof,readerDesign} from './ReaderProof';
+import {birthDate,clockTime} from './reader-input.mjs';
 import {BookmarkButton} from './Bookmark';
 import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
-import {directionLabel,shuffleDeck} from './draw-deck.mjs';
-import {cardNote} from './reversed-notes.mjs';
+import {directionLabel} from './draw-deck.mjs';
+import {loadHistory,saveReading,validReflection,clearHistory} from './history.mjs';
+import type {DetailedReading} from './Reflection';
+import {readingChart,chartPhase} from './reading-chart.mjs';
 import {questionPolicy} from '../question-policy.mjs';
 
 type Cover={index:number;name:string;birth:string;year:string;date:string;shadow:string;moon:string;
   letters:string[];title:string;deck:string;caption:string;postmark:string};
 declare global {
   interface Window {
-    press:{snapshot:()=>Cover;
+    press:{snapshot:()=>Cover;restoreProfile:()=>void;profileNotice:()=>string;previewDaily:(sample:typeof dailySample&{previewLoading?:boolean})=>void;
+      spreadRecord:(at:number)=>{gpt?:DetailedReading}|undefined;requestReading:(record:object,request:object)=>Promise<void>;
       signFor:(d:string)=>{id:number;label:string};
-      openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[]}[];
+      openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[];roles?:string[]}[];
       asset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
-      selectEdition:(index:number)=>void;enter:(question:string)=>void;
-      profile:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;cards:()=>void;saveSpread:(record:SpreadRecord)=>void};
+      selectEdition:(index:number)=>void;enter:()=>boolean;readLetter:(question:string,picks:number[],reversed:boolean[],at:number)=>void;
+      profile:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>void};
   }
 }
 // The original poster and letter run in the classic script on the same page.
-const api=Object.assign(window.press,{shuffleDeck,directionLabel,cardNote});
+const api=Object.assign(window.press,{directionLabel,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime});
 const {asset,editions}=api;
 const brands=[
   {key:'brand',name:'천체활판',en:'Celestial Press',domain:'celestialpress.kr',
@@ -63,7 +68,7 @@ function SignatureProof(){
   const [dark,setDark]=useState(false);
   return <main className="brand-proof signature-proof" data-dark={dark}>
     <div className="proof-top">
-      <span>MY STAR ARCHIVE　/　F–2</span>
+      <span><a href={location.pathname} aria-label="별도서관 홈">MY STAR ARCHIVE</a>　/　F–2</span>
       <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 표지':'어두운 표지'}</button>
     </div>
     <div className="signature-list">{signatureMarks.map(({id,title,note},i)=>{
@@ -105,7 +110,7 @@ function EnglishProof(){
   const [dark,setDark]=useState(false);
   return <main className="brand-proof english-proof" data-refined={refined} data-dark={dark}>
     <div className="proof-top">
-      <span>MY STAR ARCHIVE　/　{refined?'E — G':'A — D'}</span>
+      <span><a href={location.pathname} aria-label="별도서관 홈">MY STAR ARCHIVE</a>　/　{refined?'E — G':'A — D'}</span>
       <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 표지':'어두운 표지'}</button>
     </div>
     <section aria-label="영문 로고 비교">{options.map(({id,title,note})=>{
@@ -167,7 +172,7 @@ function BrandProof(){
   },[]);
   return <main className="brand-proof" data-dark={dark}>
     <div className="proof-top">
-      <span>MY STAR ARCHIVE　 /　 01 — 04</span>
+      <span><a href={location.pathname} aria-label="별도서관 홈">MY STAR ARCHIVE</a>　 /　 01 — 04</span>
       <button aria-pressed={dark} onClick={()=>setDark(!dark)}>{dark?'밝은 종이':'어두운 종이'}</button>
     </div>
     <section aria-label="서비스 이름과 로고 후보">{brands.map((brand,i)=>
@@ -284,7 +289,7 @@ function PlateTitle({title,letters}:Pick<Cover,'title'|'letters'>){
 
 function LetteringProof(){
   return <main className="type-proof">
-    <div className="identity"><Brand/></div>
+    <button className="identity" aria-label="별도서관 홈" onClick={home}><Brand/></button>
     <section>{editions.map((e,i)=>
       <a key={e.plate} href={location.pathname+'#'+['daily','annual','life','oracle'][i]}>
         <small>0{i+1}　{e.name}</small>
@@ -293,8 +298,17 @@ function LetteringProof(){
   </main>;
 }
 
+// Preview routes bypass saved profiles, so leave the preview URL on the way home.
+function home(){
+  if(view||readerDesign()||buttonProof()){
+    location.assign(location.pathname);
+    return;
+  }
+  api.selectEdition(0);
+}
+
 function Press(){
-  const drawPreview=view==='cards'||(view==='observatory'&&params.get('draw')==='a');
+  const [daily,setDaily]=useState<DailyProps>();
   const [drawing,setDrawing]=useState(view==='cards');
   const [saved,setSaved]=useState<SpreadRecord>();
   const [observing,setObserving]=useState(false);
@@ -316,38 +330,46 @@ function Press(){
     api.selectEdition(n);
   }
   useEffect(()=>{
+    const present=(event:Event)=>setDaily((event as CustomEvent<DailyProps>).detail);
     const refresh=()=>{
+      setDaily(undefined);
       clearTimeout(timer.current);timer.current=undefined;
       setOpening(false);warn('');setCover(api.snapshot());
     };
     const sync=()=>{showReader(undefined);document.querySelectorAll('dialog[open]').forEach(el=>(el as HTMLDialogElement).close());api.sync()};
     const clock=setInterval(()=>{if(document.body.classList.contains('home'))setCover(api.snapshot())},60000);
     const sky=(event:Event)=>{
+      setDaily(undefined);
       const record=(event as CustomEvent<SpreadRecord>).detail;
       setSaved(record);
       if(record)setDrawing(true);
       setCover(api.snapshot());setObserving(true);
     };
     const leave=()=>{setObserving(false);setDrawing(false)};
+    window.addEventListener('press:daily',present);
     window.addEventListener('press:sky',sky);
     window.addEventListener('press:leave-sky',leave);
     window.addEventListener('press:home',refresh);
     window.addEventListener('hashchange',sync);
     api.sync();
-    if(view==='observatory'||view==='cards'||view==='report'){
+    if(view==='loading'||(view==='report'&&params.get('spread')==='daily'))api.previewDaily({...dailySample,previewLoading:view==='loading'});
+    else if(view==='observatory'||view==='cards'||view==='report'){
       const spread=params.get('spread');
-      api.sky(spread==='annual'?1:spread==='life'?2:0);
+      api.sky(spread==='annual'?1:spread==='life'?2:spread==='oracle'&&view!=='report'?3:0);
       if(view==='report'&&(spread==='annual'||spread==='life')){
-        setSaved(sampleSpread(deck,spread==='annual',Number(api.snapshot().year)));
+        setSaved(spread==='annual'
+          ? {...sampleSpread(deck,true,2027),example:true,birth:'1995-04-10',time:'14:20'}
+          : sampleSpread(deck,false,Number(api.snapshot().year)));
         setDrawing(true);
       }
     }
     return ()=>{
+      window.removeEventListener('press:daily',present);
       window.removeEventListener('press:sky',sky);
       window.removeEventListener('press:leave-sky',leave);
       clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('hashchange',sync)};
   },[]);
-  useEffect(()=>{write('');warn('')},[cover.name,cover.birth]);
+  useEffect(()=>{if(index!==3)write('');warn('')},[index,cover.name,cover.birth]);
   useEffect(()=>{
     function key(ev:KeyboardEvent){
       if(ev.isComposing||ev.altKey||ev.ctrlKey||ev.metaKey||ev.target instanceof HTMLTextAreaElement||
@@ -368,10 +390,11 @@ function Press(){
     const finish=()=>{
       timer.current=undefined;setOpening(false);
       if(document.querySelector('dialog[open]')||!document.body.classList.contains('home'))return;
-      if(index===3)write('');
       const proof=readerDesign();
-      if(index<3&&!cover.postmark)showReader(proof??'b');
-      else api.enter(text);
+      if(index===3&&document.body.dataset.gpt!=='enabled'){
+        api.sky(3);
+        setDrawing(true);
+      }else if(!api.enter())showReader(proof??'b');
     };
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
     else{setOpening(true);timer.current=window.setTimeout(finish,780)}
@@ -383,13 +406,20 @@ function Press(){
     {cover.postmark&&<span id="postmark" aria-hidden="true">{cover.postmark}</span>}
   </button>;
   return <>
-    {observing&&drawing&&(index===1||index===2?
+    {daily&&<DailyEdition key={daily.record.at} {...daily} home={home}/>}
+    {observing&&drawing&&(index===3?
+      <SpreadEdition kind="oracle" asset={asset} labels={e.roles!} home={home}
+        back={()=>cover.birth?setDrawing(false):go(3)} backLabel={cover.birth?'천문관':'편지로'}
+        readLetter={(picks,directions,at)=>{api.readLetter(question.trim(),picks,directions,at);write('')}}/>:
+      index===1||index===2?
       <SpreadEdition asset={asset} kind={index===1?'annual':'life'} year={Number(year)} currentYear={Number(date.slice(0,4))}
-        birth={cover.birth} time={api.readerTime()} home={()=>go(0)} back={()=>{setDrawing(false);setSaved(undefined)}}
-        reader={cover.name} preview={view==='report'&&!!saved} saved={saved} save={api.saveSpread}/>:
-      <DrawEdition asset={asset} back={()=>setDrawing(false)} home={()=>go(0)}/>)}
+        birth={cover.birth} time={api.readerTime()} home={home} back={()=>{setDrawing(false);setSaved(undefined)}}
+        reader={cover.name} preview={view==='report'||view==='cards'} saved={saved} save={api.saveSpread}/>:
+      <DrawEdition asset={asset} publish={view==='cards'&&params.get('spread')==='daily'
+        ?(card,reversed)=>api.previewDaily({...dailySample,card,reversed,previewLoading:true})
+        :cover.birth?api.saveDaily:undefined} back={()=>setDrawing(false)} home={home}/>)}
     {observing&&!drawing&&<Observatory asset={asset} date={cover.birth} time={api.readerTime()}
-      count={index===1?13:index===2?7:1} home={()=>go(0)} back={()=>{go(index);showReader('b')}} cards={drawPreview||index===1||index===2?()=>setDrawing(true):api.cards}/>}
+      count={index===1?13:index===2?7:index===3?3:1} home={home} back={()=>{go(index);showReader('b')}} cards={()=>setDrawing(true)}/>}
     {createPortal(<Brand/>,document.getElementById('brand')!)}
     <div id="cover" data-edition={index} className={'turning'+(opening?' opening':'')+(cover.postmark?' already-read':'')}
       style={{'--turn':direction.current,'--shift':direction.current*32+'px','--shadow':cover.shadow} as CSSProperties}
@@ -414,7 +444,7 @@ function Press(){
       onPointerLeave={ev=>{ev.currentTarget.style.removeProperty('--tilt');ev.currentTarget.style.removeProperty('--rise');ev.currentTarget.style.removeProperty('--drift')}}>
 
       <div className="masthead">
-        <div className="identity"><Brand/></div>
+        <button className="identity" aria-label="별도서관 홈" onClick={home}><Brand/></button>
         <div className="utilities">
           <button id="past" disabled={opening} onClick={api.historyList} aria-label="읽은 기록"><svg viewBox="0 0 28 32" width="21" height="25" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 2H24V29L15 23 6 29ZM3 4V27M9 5H21"/><path fill="currentColor" d="M15 8Q15 14 20 14Q15 14 15 20Q15 14 10 14Q15 14 15 8Z"/></svg><span>읽은 기록</span></button>
           <button id="personal" disabled={opening} aria-label="내 프로필" aria-haspopup="dialog" onClick={api.profile}>
@@ -441,7 +471,9 @@ function Press(){
           <textarea id="question" maxLength={160} autoComplete="off" required aria-describedby="letterNote warning"
             aria-invalid={!!warning} placeholder="새로운 일을 시작해도 좋을까요?" value={question} readOnly={opening}
             onChange={ev=>{write(ev.target.value);warn('')}}/>
-          <div id="letterNote">질문 원문은 기록에 남지 않아요.<span>{question.length} / 160</span></div>
+          <div id="letterNote">{document.body.dataset.gpt==='enabled'
+            ?'질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요. 답신은 이 브라우저에 저장돼요. 개인정보는 빼 주세요.'
+            :'질문 원문은 저장하지 않아요.'}<span>{question.length} / 160</span></div>
           <p role="alert" id="warning">{warning}</p>{ticket}
         </form>}
       </main>
@@ -454,9 +486,9 @@ function Press(){
     </div>
     <div className={opening&&index===0?(cover.postmark?'departing':'turning-leaf'):''}><div className="shadow-disc" aria-hidden="true"/></div>
     {reader&&<ReaderProof api={api} edition={e.name} name={cover.name} date={cover.birth} today={cover.date}
-      design={reader} onBack={()=>showReader(undefined)}/>}
+      design={reader} onBack={()=>showReader(undefined)} onHome={()=>{showReader(undefined);home()}}/>}
     <dialog id="directory" aria-label="목차" ref={directory}>
-      <div className="directory-top"><span>{selectedBrand.en.toUpperCase()}　 /　 목차</span><button id="shut" onClick={()=>directory.current?.close()}>닫기 <i/></button></div>
+      <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" onClick={()=>directory.current?.close()}>닫기 <i/></button></div>
       <div className="directory-body"><div className="sections">
         {[...editions,{name:'읽은 기록',en:'The Archive'}].map((v,i)=><button key={v.name}
           className={preview===i?'highlight':''} onPointerEnter={()=>setPreview(i)} onFocus={()=>setPreview(i)}
@@ -472,7 +504,7 @@ function setIcon(name:string,size?:number){
   const icon=document.createElement('link');
   icon.rel='icon';
   icon.href=asset('press/'+name+'.svg');
-  if(size)icon.sizes.add(size+'x'+size);
+  if(size)icon.setAttribute('sizes',size+'x'+size);
   document.head.append(icon);
 }
 if(useOfficialLogo){
@@ -486,6 +518,8 @@ if(useOfficialLogo){
 }
 document.getElementById('brand')!.classList.add('identity');
 const view=params.get('view');
+document.getElementById('brand')!.onclick=home;
+if(!view&&!readerDesign()&&!buttonProof())api.restoreProfile();
 if(view==='draw'){
   document.body.className='draw-proof';
   document.title='My Star Archive · 오늘의 한 장 · 시안 비교';

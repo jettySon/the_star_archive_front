@@ -56,15 +56,15 @@ test('outer cards follow drags with bounded lag, release and reduced motion rese
   assert.equal(trailOffset(-4,-.02),-trailOffset(4,.02));
 });
 
-test('each card has a matching plate and individual reading',async()=>{
+test('each card has a matching plate, original title and motif',async()=>{
   const deck=JSON.parse(await readFile(new URL('../assets/cards.json',import.meta.url),'utf8'));
   assert.deepEqual(Object.keys(drawNotes).sort(),deck.map(c=>c.id).sort());
-  assert.equal(new Set(Object.values(drawNotes).map(note=>note.text)).size,78);
+  assert.equal(new Set(Object.values(drawNotes).map(note=>note.title)).size,78);
   for(const {id} of deck){
     const data=await readFile(new URL('../assets/art/'+id+'.webp',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WEBP',id);
     const note=drawNotes[id];
-    assert.ok(note.title && note.meaning && note.motif && note.text,id);
+    assert.ok(note.title && note.motif && !note.text && !note.meaning,id);
   }
 });
 

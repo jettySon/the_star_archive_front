@@ -28,33 +28,41 @@ function snapshot(){
     date:day(), shadow:terminator(now), moon:phases[now.index]+' · '+(now.light*100).toFixed(1)+'%',
     letters:saved?['again','card']:e.letters,
     title:saved?'오늘이 남긴 한 장.':e.title.join(' ')+'.',
-    deck:saved?state.name+' 님이 뽑은 카드, '+cards[saved.card][0]+'.':
+    deck:saved?state.name+' 님이 뽑은 카드, '+window.press.deck[saved.card].name_ko+'.':
       personal?state.name+' 님의 '+zodiac[sign(state.date)]+'자리.':e.deck,
     caption:edition===3?'편지 봉인하기':saved?'오늘 다시 읽기':e.name+' 열기',
     postmark:saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
   };
 }
-function enter(question){
-  if(edition===3){
-    const [,topic,reply]=replies.find(([pattern])=>pattern.test(question.replace(/\s/g,'')));
-    startEdition({info:{topic,reply},q:question});
-  }else startEdition();
-}
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
-window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter,historyList,
+window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
+  spreadRecord:at=>state.log.find(r=>r.spread?.at===at),
   signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
   readerTime:()=>state.readerTime||'',
   openSky(name,date,time){
     state.name=name;
     state.date=date;
     state.readerTime=time;
+    pendingProfile=true;
     show('sky');
   },
-  cards:()=>show('tarot'),profile:()=>profile('home'),sky:(index=0)=>{selectEdition(index);show('sky')},
+  previewDaily(sample){
+    entry={...sample,example:true,day:day(),at:Date.now()};
+    show('result');
+  },
+  saveDaily(card,reversed){
+    entry=dailyReading();
+    if(!entry){
+      entry={name:state.name,date:state.date,time:state.readerTime||'',card,reversed,day:day(),at:Date.now()};
+      recordReading(entry);
+    }
+    show('result');
+  },
+  profile:()=>profile('home'),sky:(index=0)=>{selectEdition(index);show('sky')},
   saveSpread(record){
-    if(!state.date||![1,2].includes(edition))return;
-    state.log.unshift({name:state.name,date:state.date,time:state.readerTime,kind:edition,
+    if(profileMode==="preview"||!state.date||![1,2].includes(edition))return;
+    recordReading({name:state.name,date:state.date,time:state.readerTime,kind:edition,
       day:day(),year:record.year,spread:record});
   },
   sync:()=>selectEdition(editionFromLocation())};

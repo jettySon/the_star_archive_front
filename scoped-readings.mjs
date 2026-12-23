@@ -10,7 +10,7 @@ export function scopedRoute(path){
  return match && {...modes[match[1]],action:match[2]};
 }
 function reject(status,message){throw Object.assign(Error(message),{status});}
-export async function scopedReading(route,body,{db,day,guest,upstream,uuid,signs}){
+export async function scopedReading(route,body,{db,day,guest,upstream,uuid,signs,reflect}){
  const {profile}=body;
  const receipt=db.receipt(guest,profile,route.scope);
  if(receipt)return {report:receipt};
@@ -41,6 +41,9 @@ export async function scopedReading(route,body,{db,day,guest,upstream,uuid,signs
      report.cards.some((v,i)=>{const s=selection.selections?.[i];return !s?.card||!v.card||v.role!==s.role||
        v.card.position!==positions[i]||v.card.position!==s.card.position||v.card.cardId!==s.card.cardId||v.card.orientation!==s.card.orientation;}))
      reject(502,'INVALID_READING');
+   delete report.gptReflection;
+   const reflection=await reflect?.(report);
+   if(reflection)report.gptReflection=reflection;
    return {report:db.saveReceipt(guest,profile,route.scope,report)};
  }
 }

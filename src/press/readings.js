@@ -19,7 +19,7 @@ function recommendedYear(){
   return Number(date.slice(0,4))+(date.slice(5,7)==='12'?1:0);
 }
 function dailyReading(){
-  return state.log.find(r=>!r.kind && r.day===day() && r.name===state.name && r.date===state.date);
+  return state.log.find(r=>!r.kind && r.day===day() && r.name===state.name && r.date===state.date && (r.time||'')===(state.readerTime||''));
 }
 function bookmarkIcon(i){
   if(i===0)return svg(40,40,circ(20,20,14)+solid('M23 6A14 14 0 0 0 23 34A16 16 0 0 1 23 6')+star(26,15,6)+star(18,24,3));
@@ -34,22 +34,17 @@ function bookmarkIcon(i){
     b.onclick=()=>i===4?historyList():selectEdition(i);
     $('links').append(b);
   });
-function startEdition(letter){
-  if(!edition){
-    const saved=dailyReading();
-    if(saved){entry=saved;show('result');return}
-    show('sky');
-  }else if(edition===3){
-
-    dealPrint(letter.info,letter.q);
-  }
-  else if(!state.date)profile(()=>show('sky'));
+function startEdition(){
+  if(!state.date)return false;
+  const saved=edition===0&&dailyReading();
+  if(saved){entry=saved;show('result')}
   else show('sky');
+  return true;
 }
 function historyList(){
-  dialog('<h2>읽은 기록</h2>'+(state.log.map((r,i)=>{
+  dialog('<h2>읽은 기록</h2>'+(historyFailed?'<p>브라우저에 저장하지 못한 기록이 있어요.</p>':'')+(state.log.map((r,i)=>{
     const label=editions[r.kind||0].name;
-    const detail=r.kind===3?r.topic:r.kind===1?r.year+'년':r.kind===2?r.name:r.name+' · '+cards[r.card][0];
+    const detail=r.kind===3?r.name:r.kind===1?r.year+'년 · '+r.name:r.kind===2?r.name:r.name+' · '+window.press.deck[r.card].name_ko;
     return '<button class="entry" onclick="openRecord('+i+')">'+r.day+'<br>'+label+' · '+esc(detail)+arrow(pref.arrow)+'</button>';
   }).join('')||'<p>아직 펼쳐 본 판본이 없어요.</p>'));
 }
@@ -58,11 +53,12 @@ function openRecord(i){
   entry=state.log[i];
   selectEdition(entry.kind||0);
   if(entry.spread){
-    show('sky',{...entry.spread,birth:entry.date,time:entry.time||''});
+    show('sky',{...entry.spread,reader:entry.name,birth:entry.date,time:entry.time||''});
   }else if(entry.kind)renderReading(entry); else show('result');
 }
 function printPage(content){
-  stamp++;page='edition';busy=false;
+  if(page==='sky')window.dispatchEvent(new Event('press:leave-sky'));
+  page='edition';
   document.body.className='edition';
   app.innerHTML='<main class="pages" tabindex="-1">'+content+'</main>';
   window.scrollTo(0,0);
@@ -71,62 +67,79 @@ function printPage(content){
 function heading(title,caption){
   return '<div class="edition-label">'+editions[edition].en.toUpperCase()+'　/　'+editions[edition].name+'</div><h2>'+esc(title)+'</h2><p>'+esc(caption)+'</p>';
 }
-const replies = [
-  [/이직|퇴사|옮길/,'이직','새 직장에서 꼭 얻고 싶은 조건을 하나 적어 보세요. 지금의 답답함이 사라져도 그곳이 여전히 끌리는지가 첫 번째 단서예요.'],
-  [/연락|재회|다시 만나/,'연락','다시 말을 건네고 싶다면 답을 재촉하지 않는 짧은 안부는 어때요? 상대가 거리를 원했다면 그 마음을 먼저 존중해 주세요.'],
-  [/연애|좋아|사랑|썸|고백/,'사랑','상대의 마음을 추측하는 대신 함께하고 싶은 일을 가볍게 제안해 보세요. 만날 시간을 함께 내는지에 마음의 방향이 드러나요.'],
-  [/사이|관계|친구|가족|부모|동료|싸웠/,'관계','서운했던 장면 하나만 떠올려 보세요. 상대의 의도보다 그 순간 어떤 말이 필요했는지부터 전해 보는 게 좋아요.'],
-  [/시험|합격|공부|진학/,'공부','가장 자주 막히는 문제를 다시 펼쳐 보세요. 새로운 진도를 나가는 일보다 익숙한 실수를 하나 줄이는 데서 자신감이 돌아올 수 있어요.'],
-  [/회사|일자리|직장|취업|진로|면접|커리어/,'일과 진로','시간이 빨리 흘렀던 업무와 유독 기운이 빠졌던 업무를 나란히 적어 보세요. 다음 자리를 고를 때 직함보다 선명한 기준이 될 거예요.'],
-  [/선택|할까|갈까|고를|결정/,'선택','돌아올 수 있는 선택과 되돌리기 어려운 선택을 나눠 보세요. 가볍게 시험해 볼 수 있는 쪽에 먼저 시간을 내 보세요.'],
-  [/./,'일상','지금 바라는 변화가 내일 아침에 찾아온다면 가장 먼저 무엇이 달라질까요? 그 장면에서 오늘 직접 할 수 있는 일 하나를 골라 보세요.']
-];
-function dealPrint(info,question=''){
-  const e=editions[edition], count=e.roles.length;
-  const {order:draw,reversed}=window.press.shuffleDeck(printDeck.length),chosen=[];
-  printPage(heading('마음이 가는 세 장을.',e.roles.join('　·　'))+
-    '<div class="drawGrid">'+draw.map((_,i)=>'<button aria-label="'+(i+1)+'번째 카드" aria-pressed="false"></button>').join('')+
-    '</div><p id="drawStatus" aria-live="polite"></p><button id="redo" class="plain">다시 섞기</button><button id="publish" class="inkButton">판본 펼치기</button>');
-  const buttons=[...app.querySelectorAll('.drawGrid button')];
-  function sync(){
-    buttons.forEach((b,i)=>{
-      const pos=chosen.indexOf(i);
-      b.setAttribute('aria-pressed',pos>=0);
-      b.dataset.number=pos<0?'':pos+1;
-      b.disabled=pos<0&&chosen.length===count;
-    });
-    $('drawStatus').textContent=chosen.length+' / '+count+'　'+(e.roles[chosen.length]||'모두 골랐어요. 다시 누르면 선택이 풀려요.');
-    $('publish').disabled=chosen.length!==count;
-  }
-  buttons.forEach((b,i)=>b.onclick=()=>{
-    const pos=chosen.indexOf(i);
-    if(pos>=0)chosen.splice(pos,1);else if(chosen.length<count)chosen.push(i);
-    sync();
-  });
-  sync();
-  $('redo').onclick=()=>dealPrint(info,question);
-  $('publish').onclick=()=>{
-    if(chosen.length!==count)return;
-    $('publish').disabled=true;
-    const r={...info,kind:edition,day:day(),name:state.name||'방문자',date:state.date,draw:chosen.map(i=>draw[i]),reversed:chosen.map(i=>reversed[draw[i]]),phase:lunarState(new Date()).index};
-    state.log.unshift(r);renderReading(r,question);
-  };
+// Store the three revealed card indices in role order. The letter itself stays out of history.
+function readLetter(question,draw,reversed,at){
+  if(edition!==3||page!=='sky'||draw.length!==3||new Set(draw).size!==3)return;
+  const example=!question;
+  const r={kind:3,day:day(),at,draw,reversed,phase:lunarState(new Date(at)).index,
+    name:state.name||'방문자',date:state.date,time:state.readerTime||'',example};
+  if(!example)recordReading(r);
+  renderReading(r,question);
 }
 function renderReading(r,question=''){
   const e=editions[r.kind];
-  const title='마음에 보낸 답신';
-  const lines=r.draw.map((id,i)=>{
-    const card=printDeck[id];
-    const reversed=r.reversed?.[i]===true;
-    const note=reversed?window.press.cardNote(card[0],true):null;
-    const line=note?note.text:card[i+3];
-    return '<article><img '+(reversed?'style="rotate:180deg" ':'')+'src="'+asset('deck/'+card[0]+'.webp')+'" alt="'+card[1]+'"><div><small>'+e.roles[i]+'　/　'+card[1]+' · '+window.press.directionLabel(reversed)+'</small><h3>'+(note?note.meaning:card[2])+'</h3><p>'+line+'</p></div></article>';
-  }).join('');
-  const sky=phases[r.phase]+' 아래서 쓴 편지　·　'+r.topic;
-  const intro=(question?'<blockquote>'+esc(question)+'</blockquote>':'')+'<p>'+esc(r.reply)+'</p><p>지금의 달이 건네는 화두는 ‘'+phaseNotes[r.phase]+'’입니다.</p>';
-  printPage('<div class="report kind'+r.kind+'">'+heading(title,sky+'　 /　'+r.day)+intro+lines+
+  const sky=(r.example?'미리보기　·　':'')+phases[r.phase]+' 아래서 쓴 편지';
+  const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
+    cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
+  function body(gpt){
+    const lines=r.draw.map((id,i)=>{
+      const card=window.press.deck[id],reversed=r.reversed[i],detail=gpt?.details[i];
+      return '<article><img '+(reversed?'style="rotate:180deg" ':'')+'src="'+dailyArt({card:id})+'" alt="'+card.name_ko+'"><div><small>'+
+        e.roles[i]+'　/　'+card.name_ko+' · '+window.press.directionLabel(reversed)+'</small>'+
+        (detail?'<h3>'+esc(detail.title)+'</h3><p>'+esc(detail.reading)+'</p><p class="letter-step">'+esc(detail.action)+'</p>':'')+'</div></article>';
+    }).join('');
+    if(!gpt)return lines;
+    return '<small class="reading-credit">별도서관 운세 해석 시스템</small><p class="letter-lead">'+esc(gpt.passage)+'</p>'+skyConnection(gpt)+lines+
+      '<h3>고민에 대한 조언</h3><p class="letter-step">'+esc(gpt.action)+'</p>'+
+      '<details class="daily-evidence"><summary>세 장을 이렇게 읽은 이유</summary><p>'+esc(gpt.reason)+'</p><p>'+esc(gpt.question)+'</p>'+
+      gpt.details.map((d,i)=>'<p>'+e.roles[i]+'　'+esc(d.basis)+'</p>').join('')+'</details>';
+  }
+  printPage('<div class="report kind3">'+heading('마음에 보낸 답신',sky+'　 /　'+r.day)+
+    (question?'<blockquote>'+esc(question)+'</blockquote>':'')+'<div id="letter-copy"></div>'+
     '<p class="fineprint">천체 위치는 근삿값이며 카드 해석은 가볍게 참고해 주세요.</p></div><button class="plain" id="returnEdition">표지로</button><button id="records" class="plain">읽은 기록</button><button class="inkButton" id="printReport">인쇄 · PDF</button>');
+  writeReading(r,$('letter-copy'),request,body,[$('printReport')]);
   $('returnEdition').onclick=()=>selectEdition(edition);
   $('records').onclick=historyList;
   $('printReport').onclick=()=>window.print();
+}
+
+// Share a pending reading with the same tab's history. Never attach the question to a record.
+const pendingReadings=new WeakMap();
+function requestReading(record,request){
+  if(!pendingReadings.has(record)){
+    const task=fetch('./guest/press/reflection',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(request),redirect:'error',signal:AbortSignal.timeout?.(160000)})
+      .then(async response=>response.ok?(await response.json()).reflection:null)
+      .then(value=>{
+        if(!window.press.validReflection(record.kind,value))return;
+        record.gpt=value;
+        persistReading(record,true);
+      }).catch(()=>{}).finally(()=>pendingReadings.delete(record));
+    pendingReadings.set(record,task);
+  }
+  return pendingReadings.get(record);
+}
+async function writeReading(record,target,request,render,controls){
+  if(record.example||record.gpt||document.body.dataset.gpt!=='enabled'){
+    target.innerHTML=(!record.gpt&&!record.example?'<p>지금은 운세 해석 시스템에 연결되어 있지 않아요.</p>':'')+render(record.gpt);
+    return;
+  }
+  const canSend=!!request.question;
+  if(canSend)requestReading(record,request);
+  if(pendingReadings.has(record)){
+    for(const button of controls)button.disabled=true;
+    target.innerHTML='<div class="press-wait" role="status"><span class="letter-stars" aria-hidden="true"><i></i><i></i><i></i></span><strong>답신을 준비하고 있어요</strong></div>';
+    await pendingReadings.get(record);
+  }
+  if(!target.isConnected)return;
+  for(const button of controls)button.disabled=false;
+  if(record.gpt){
+    target.innerHTML=render(record.gpt);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      target.animate?.([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:520,easing:'ease-out'});
+    return;
+  }
+  target.innerHTML='<div class="press-wait" role="status">답신을 불러오지 못했어요. '+
+    (canSend?'<button type="button">다시 시도</button>':'질문 원문이 남아 있지 않아 다시 상담하려면 새 편지를 써 주세요.')+'</div>'+render(null);
+  if(canSend)target.querySelector('button').onclick=()=>writeReading(record,target,request,render,controls);
 }

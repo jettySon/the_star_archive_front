@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import deck from '../assets/cards.json' with {type:'json'};
-import {chapters,highlights,reportTheme,sampleSpread,moonReading,seasonNotes} from '../src/press/report.mjs';
+import {chapters,highlights,reportTheme,sampleSpread,seasonNotes} from '../src/press/report.mjs';
 import {roles,observation} from '../src/press/spread-model.mjs';
-import {cardNote} from '../src/press/reversed-notes.mjs';
+
 
 for(const kind of ['annual','life']){
   const annual=kind==='annual';
@@ -13,8 +13,9 @@ for(const kind of ['annual','life']){
     assert.equal(new Set(sample.picks).size,roles[kind].length);
     assert.deepEqual(rows.map(r=>r.label),roles[kind]);
     for(const r of rows){
-      assert.equal(r.meaning,cardNote(deck[sample.picks[r.i]].id,sample.reversed[r.i]).meaning);
-      assert.ok(r.reading);
+      assert.equal(r.name,deck[sample.picks[r.i]].name_ko);
+      assert.equal(r.reversed,sample.reversed[r.i]);
+      assert.ok(!('reading' in r)&&!('meaning' in r));
     }
     if(annual){
       assert.deepEqual(highlights(rows).map(r=>r.i),[3,6,9]);
@@ -25,13 +26,12 @@ for(const kind of ['annual','life']){
 test('all 78 cards produce complete covers in either orientation',()=>{
   for(const {id} of deck)for(const reversed of [false,true]){
     const theme=reportTheme(id,reversed,true);
-    assert.ok(theme.title.every(Boolean)&&theme.lead&&theme.color&&theme.object,id);
-    assert.ok(Number.isFinite(theme.number));
+    assert.ok(theme.title.every(Boolean)&&!theme.lead,id);
   }
 });
-test('every monthly sky maps to a sign and phase reading',()=>{
+test('every monthly sky includes the observed moon phase',()=>{
   for(let month=1;month<=12;month++)for(const year of [2026,2027,2028]){
-    const {sky}=observation('annual',month,year,0);
-    assert.ok(moonReading(sky),sky);
+    const {sky,moon}=observation('annual',month,year,0);
+    assert.ok(sky.endsWith(moon.phase),sky);
   }
 });

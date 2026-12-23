@@ -85,8 +85,9 @@ function pose(scene:Scene, offset:number){
     scale:1,opacity:1,light:1.07-.036*d,layer:25+offset};
 }
 
+type Publish=(index:number,reversed:boolean)=>void;
 type Tray={order:number[];take:(card:number,rect:DOMRect)=>void};
-export function SceneView({scene,asset,mini=false,back,home,tray}:{scene:Scene;asset:Asset;mini?:boolean;back?:()=>void;home?:()=>void;tray?:Tray}){
+export function SceneView({scene,asset,mini=false,back,home,tray,publish}:{publish?:Publish;scene:Scene;asset:Asset;mini?:boolean;back?:()=>void;home?:()=>void;tray?:Tray}){
   const [singleDeck,setDeck]=useState(shuffled);
   const deck=tray?.order??singleDeck.order;
   const loop=(i:number)=>(i%deck.length+deck.length)%deck.length;
@@ -295,7 +296,7 @@ export function SceneView({scene,asset,mini=false,back,home,tray}:{scene:Scene;a
           </button>;
         })}
       </div>
-      {revealing&&read&&<DrawReveal reversed={reversed} card={read} image={source} start={openingRect.current} reset={reset}/>}
+      {revealing&&read&&<DrawReveal reversed={reversed} card={read} image={source} start={openingRect.current} reset={reset} publish={publish?()=>publish(deck[selected!],reversed):undefined}/>}
       {orbit&&<div className="dp-navigation" inert={revealing} aria-hidden={revealing}>
         <button disabled={opened||mixing} aria-label="이전 카드" onClick={()=>move(center-1)}><Direction/></button>
         <button disabled={opened||mixing} aria-label="다음 카드" onClick={()=>move(center+1)}><Direction/></button>
@@ -326,7 +327,7 @@ export function SceneView({scene,asset,mini=false,back,home,tray}:{scene:Scene;a
   </div>;
 }
 
-export function DrawEdition({asset,back,home}:{asset:Asset;back:()=>void;home:()=>void}){
+export function DrawEdition({asset,back,home,publish}:{publish?:Publish;asset:Asset;back:()=>void;home:()=>void}){
   useEffect(()=>{
     const title=document.title;
     document.title='오늘의 한 장 · My Star Archive';
@@ -338,7 +339,7 @@ export function DrawEdition({asset,back,home}:{asset:Asset;back:()=>void;home:()
     '--dp-back':'url("'+asset('back.jpg')+'")',
   } as CSSProperties}>
     <style>{drawStyles}</style>
-    <SceneView scene="a" asset={asset} back={back} home={home}/>
+    <SceneView scene="a" asset={asset} back={back} home={home} publish={publish}/>
   </div>;
 }
 
@@ -365,8 +366,8 @@ export function DrawProof({asset}:{asset:Asset}){
   return <div className="dp-proof" style={{'--dp-atlas':url('press/draw-atlas.webp'),'--dp-desk':url('press/desk.webp'),
     '--dp-grain':url('grain.svg'),'--dp-back':url('back.jpg')} as CSSProperties}>
     <style>{drawStyles}</style>
-    {active?<SceneView key={active} scene={active} asset={asset}/>:<div className="dp-sheet">
-      <div className="dp-label">MY STAR ARCHIVE &nbsp; / &nbsp; THE DRAW</div>
+    {active?<SceneView key={active} scene={active} asset={asset} home={()=>location.assign(location.pathname)}/>:<div className="dp-sheet">
+      <div className="dp-label"><a href={location.pathname} aria-label="별도서관 홈">MY STAR ARCHIVE</a> &nbsp; / &nbsp; THE DRAW</div>
       <div className="dp-caption">오늘의 한 장<i/> <span>카드 선택 화면 세 가지</span></div>
       <div className="dp-grid">
         {scenes.map(s=><div key={s.id} className="dp-sample">

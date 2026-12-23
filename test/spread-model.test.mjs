@@ -37,7 +37,7 @@ test('month samples use the chosen year, omit unknown natal moon and distinguish
   }
   const bodies=roles.life.map((_,i)=>observation('life',i,2027,Date.UTC(2026,11,18),'1997-04-12','15:40'));
   assert.equal(new Set(bodies.map(item=>item.sky.split(' · ')[0])).size,7);
-  assert.ok(bodies.every(item=>item.natal&&item.prompt));
+  assert.ok(bodies.every(item=>item.natal&&!('prompt' in item)));
 });
 
 test('the almanac only compares natal longitude with an explicit time',()=>{

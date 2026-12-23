@@ -4,7 +4,8 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildAppScript } from './scripts/build.mjs';
+import {buildPress} from './scripts/build-press.mjs';
+import {createPressReflection} from './press-reflection.mjs';
 
 const root = new URL('./', import.meta.url);
 const mime = {
@@ -73,7 +74,9 @@ async function forwardFortuneRequest(request, response, apiOrigin, preview) {
 
 export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null, guestOptions = {}) {
   const guestDaily=createGuestDaily(apiOrigin,{...guestOptions,compose:preview?.compose?.bind(preview),basic:preview?.basic});
+  const pressReflection = createPressReflection(apiOrigin, guestOptions.reflect, guestOptions.reviewedContent);
   return createServer(async (request, response) => {
+    if (request.url === '/guest/press/reflection') return pressReflection(request,response);
     if (preview) {
       const host = '127.0.0.1:' + request.socket.localPort;
       if (request.socket.remoteAddress !== '127.0.0.1' || request.headers.host !== host ||
@@ -96,10 +99,9 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
     const path = request.url?.split('?')[0];
     const file = path === '/' ? 'index.html' : path?.slice(1) ?? '';
     const pressAsset = /^press-assets\/((?:(?:press|titles|deck)\/)?[\w-]+\.(?:svg|jpg|webp|woff2))$/.exec(file);
-    if (file === 'press.html' && ['GET','HEAD'].includes(request.method)) {
+    if (['index.html','press.html','the-star-archive.html'].includes(file) && ['GET','HEAD'].includes(request.method)) {
       try {
-        const { buildPress } = await import('./scripts/build-press.mjs');
-        const html = await buildPress({offline:false});
+        const html = await buildPress({offline:false, gpt:!!guestOptions.reflect});
         response.writeHead(200, {'Content-Type':mime['.html'],'Cache-Control':'no-store',
           'Content-Length':Buffer.byteLength(html),'X-Content-Type-Options':'nosniff'});
         response.end(request.method === 'HEAD' ? undefined : html);
@@ -109,24 +111,9 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
       }
       return;
     }
-    const isPublic = /^(?:index\.html|styles\.css|src\/[a-z-]+\.mjs|assets\/(?:cards\.json|annual-sky-2027\.json|ephemeris\.bin|reading-font-licenses\.txt|[\w-]+\.(?:webp|woff2)|art\/[A-Z0-9]+\.webp))$/.test(file);
-    if (!['GET', 'HEAD'].includes(request.method) || (!isPublic && !pressAsset)) {
+    const isPublic = /^assets\/(art\/[A-Z0-9]+|report-cover-[abc])\.webp$/.test(file);
+    if (!['GET','HEAD'].includes(request.method) || (!isPublic && !pressAsset)) {
       response.writeHead(404).end();
-      return;
-    }
-    if (file === 'src/app.mjs') {
-      try {
-        const script = (preview ? 'window.__localDailyProse=true;\n' : '') + await buildAppScript();
-        response.writeHead(200, {
-          'Content-Type': mime['.mjs'],
-          'Content-Length': Buffer.byteLength(script),
-          'Cache-Control': 'no-cache',
-          'X-Content-Type-Options': 'nosniff',
-        }).end(request.method === 'HEAD' ? undefined : script);
-      } catch (error) {
-        console.error(error);
-        response.writeHead(500).end();
-      }
       return;
     }
     const url = new URL(pressAsset ? 'src/press/assets/' + pressAsset[1] : file, root);

@@ -34,21 +34,21 @@ const bundle=buildSync({
 });
 const mod={exports:{}};
 new Function('module','exports','require',bundle.outputFiles[0].text)(mod,mod.exports,createRequire(import.meta.url));
-for(const [kind,reverse,labels] of [['life',false,['재물운','직업·학업운']],['life',true,['직업·학업운','건강운']],['annual',true,['3월','6월','9월']]]){
-  test(kind+' opening pairs the actual card and its links, reversed='+reverse,()=>{
+for(const kind of ['annual','life']){
+  test(kind+' previews and offline spreads show actual cards without sample prose',()=>{
     const {picks,reversed,year,at}=sampleSpread(deck,kind==='annual',2027);
-    reversed[0]=reverse;
-    if(kind==='life')reversed[3]=reverse;
     const ordered=picks.map(i=>deck[i]);
-    const html=renderToStaticMarkup(createElement(mod.exports.ReadingReport,{
-      kind,year,asset:key=>key,ordered,reversed,images:ordered.map(c=>c.id+'.webp'),
-      readings:picks.map((_,i)=>observation(kind,i,year,at)),onReturn:()=>{}
-    }));
-    const opening=html.split('id="rp-map"')[0];
-    const target='alt="'+ordered[0].name_ko+' 카드, '+(reverse?'역방향':'정방향')+'"';
-    assert.equal(opening.split(target).length-1,2);
-    assert.deepEqual([...opening.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]),labels);
-    const prose=opening.split('class="rp-essay"')[1].split('role="navigation"')[0];
-    assert.ok(labels.every(label=>prose.includes(label)));
+    for(const example of [true,false]){
+      const html=renderToStaticMarkup(createElement(mod.exports.ReadingReport,{
+        kind,at,example,year,asset:key=>key,ordered,reversed,images:ordered.map(c=>c.id+'.webp'),
+        readings:picks.map((_,i)=>observation(kind,i,year,at)),onReturn:()=>{}
+      }));
+      for(const [i,c] of ordered.entries()){
+        assert.ok(html.includes('alt="'+c.name_ko+' 카드, '+(reversed[i]?'역방향':'정방향')+'"'));
+      }
+      assert.match(html,/운세 해석 시스템/);
+      assert.doesNotMatch(html,/GPT/);
+      assert.doesNotMatch(html,/두 번째로 마음이 간 날|1995년 4월|토성이 출생 수성|기본 해석|undefined점|NaN/);
+    }
   });
 }

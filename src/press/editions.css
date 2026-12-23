@@ -23,11 +23,6 @@
 .inkButton,.plain{margin:20px 8px 0 0;padding:15px 20px;font-size:16px}
 .inkButton{color:var(--paper);background:var(--ink);outline:1px solid var(--paper);outline-offset:-5px}
 .inkButton:focus-visible{outline-offset:3px;outline-color:#a82b08}
-.drawGrid{display:grid;grid-template-columns:repeat(8,1fr);gap:1.1vw;margin:clamp(44px,9vh,96px) auto 38px}
-.drawGrid button{aspect-ratio:1/2;background:var(--back) center/cover;border-radius:5px;box-shadow:1px 5px 9px #321a1144;transition:transform .3s;position:relative;color:transparent}
-.drawGrid button:hover:not(:disabled){transform:translateY(-9px);opacity:1}
-.drawGrid [aria-pressed=true]{transform:translateY(-15px);outline:2px solid var(--accent);outline-offset:3px}
-.drawGrid [aria-pressed=true]:after{content:attr(data-number);position:absolute;top:-20px;left:50%;translate:-50%;border-radius:50%;background:var(--accent);color:var(--paper);width:32px;font:600 18px/32px Georgia}
 .report{border-block:3px double;padding:36px 0;text-align:left;max-width:850px;margin:auto}
 .report>p{margin:18px 0}
 .report article{display:grid;grid-template-columns:clamp(78px,11vw,130px) 1fr;gap:4vw;align-items:center;padding:24px 0;border-top:1px solid #66411d77;break-inside:avoid}
@@ -54,7 +49,6 @@
  .pages{padding:30px 6vw}
  .pages p{font-size:15px}
  .pages .plain,.pages .inkButton{font-size:14px;padding:14px 10px}
- .drawGrid{grid-template-columns:repeat(4,1fr);max-width:400px;gap:32px 12px;margin:42px auto 25px}
  .months{grid-template-columns:repeat(2,1fr)}
  .report article{align-items:start}
 }
@@ -689,3 +683,29 @@ body.sky>header{display:none}
   .obs-guide dl div{display:block;margin:.6em 0}
   .obs-guide dd{padding-left:2.6em}
 }
+
+/* Printed text for the daily card and the three-card letter. */
+#daily-copy{outline:none}
+.daily-prose,.report #letter-copy{word-break:keep-all;overflow-wrap:anywhere}
+.daily-prose .reading-credit,.report .reading-credit{display:block;margin:1em 0 .4em;color:#8b351e;font:600 13px/1.6 var(--ko);letter-spacing:.05em}
+.daily-prose h3{font:600 16px/1.6 var(--ko);color:#873219;margin:1.35em 0 .3em}
+.spread .daily-prose h3+p{margin-top:0}
+.spread .astro{gap:.75em 1.5em;flex-wrap:wrap}
+#letter-copy>p,.report .daily-evidence{margin:1.1em 0}
+.report .letter-step{margin-top:.85em;color:var(--accent)}
+.report .letter-lead{font-size:clamp(17px,1.45vw,20px);margin:.5em 0 1.5em}
+#letterNote{word-break:keep-all}
+#letterNote span{white-space:nowrap}
+:is(#daily-copy,#letter-copy) .press-wait button{font:inherit;color:#873219;text-decoration:underline;padding:.4em}
+@media print{
+  .daily-prose h3{break-after:avoid}
+  .daily-prose p{break-inside:avoid}
+  .print:has(.daily-prose){break-inside:auto}
+}
+:is(.rp,.daily-prose,.report) .chart-note{margin:1.5em 0;padding:1.05em 0;border-block:1px solid #86533355;overflow-wrap:anywhere;word-break:keep-all}
+:is(.rp,.daily-prose,.report) .chart-note :is(h3,h4){margin:0 0 .55em;font:600 16px/1.5 var(--ko);color:#85341f}
+:is(.rp,.daily-prose,.report) .chart-note p{margin:.4em 0}
+:is(.rp,.daily-prose,.report) .chart-note details{margin:.65em 0 0;font:400 14px/1.7 var(--ko)}
+:is(.rp,.daily-prose,.report) .chart-note details p{font:inherit;color:#614630}
+
+:is(.rp,.daily-prose,.report) .chart-pair{margin:.5em 0 .8em;font:500 14px/1.7 var(--ko);color:#704830;letter-spacing:-.02em}

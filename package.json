@@ -6,13 +6,15 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build:press": "node scripts/build-press.mjs",
+    "build:press": "node scripts/build.mjs",
     "dev": "node server.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
     "test:dom": "node --test test/flow.dom.mjs",
-    "verify": "npm run typecheck && node --check src/observatory-controller.mjs && node --check src/sky.mjs && node --check src/three-sky.mjs && node --check server.mjs && npm test",
+    "verify": "npm run typecheck && node --check src/press/interior.js && node --check src/press/readings.js && node --check src/press/bridge.js && node --check server.mjs && npm test",
     "start": "node server.mjs",
+    "start:gpt": "node scripts/start-gpt.mjs",
+    "check:gpt": "node scripts/check-gpt.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -17,6 +17,8 @@ test('React press preview and all assets are served through the limited public r
   assert.equal(page.status,200);
   assert.match(page.body,/id="press-root"/);
   assert.ok(page.body.length<1000000);
+  assert.doesNotMatch(page.body,/GPT|OpenAI/);
+  assert.match(page.body,/별도서관 운세 해석 시스템/);
   const urls=new Set(Array.from(page.body.matchAll(/\.\/(press-assets\/[\w./-]+)/g),m=>'/'+m[1]));
   assert.ok(urls.size>30);
   for(const title of ['my','heavens','sky','card','again','cycle','orbit','stars','portrait','compose','constellation','fortuna','send','letter','brand','bookmark','one-card','library']){

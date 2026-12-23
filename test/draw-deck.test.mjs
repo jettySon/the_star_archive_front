@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {shuffleDeck,shuffleRemaining,dealtDirections} from '../src/press/draw-deck.mjs';
-import {cardNote} from '../src/press/reversed-notes.mjs';
+import symbols from '../assets/card-symbols.json' with {type:'json'};
 import {drawNotes} from '../src/press/draw-notes.mjs';
 
 test('directions are independent per card with a 30% reversal chance and no quota',()=>{
@@ -30,17 +30,10 @@ test('saved directions follow role order and old readings stay upright',()=>{
   assert.deepEqual(dealtDirections(picks,deck,{picks}),[false,false,false]);
 });
 
-test('all 78 reversed readings have distinct meanings and keep the original card and sky motif',()=>{
-  const texts=new Set();
-  for(const [id,original] of Object.entries(drawNotes)){
-    assert.equal(cardNote(id,false),original);
-    const note=cardNote(id,true);
-    assert.equal(note.title,original.title);
-    assert.equal(note.motif,original.motif);
-    assert.ok(note.meaning&&note.text);
-    assert.notEqual(note.meaning,original.meaning);
-    texts.add(original.text);
-    texts.add(note.text);
+test('the reveal only carries the title, sky motif and actual card symbols',()=>{
+  assert.equal(Object.keys(drawNotes).length,78);
+  for(const [id,note] of Object.entries(drawNotes)){
+    assert.deepEqual(Object.keys(note).sort(),['motif','title']);
+    assert.ok(symbols[id].length>0);
   }
-  assert.equal(texts.size,156);
 });

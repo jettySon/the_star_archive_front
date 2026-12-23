@@ -13,7 +13,7 @@ const signs=new Set('ARIES TAURUS GEMINI CANCER LEO VIRGO LIBRA SCORPIO SAGITTAR
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function problem(status,code){return Object.assign(new Error(code),{status});}
 
-export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,compose,metrics,deadlineMs=15000}={}){
+export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,compose,reflect,metrics,deadlineMs=15000}={}){
   function storage(){
     if(!ledger){
       const dir=join(homedir(),'.local','share','the-star-archive');
@@ -36,18 +36,20 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
     const now=Date.now();
     db.abandonExpired(row.request,now);
     if(db.beginProse(row.request,now+deadlineMs)){
-      let paragraphs=null;
+      let prose=null;
       const signal=AbortSignal.timeout(deadlineMs);
       const started=performance.now();
       try{
-        if(compose){
+        if(reflect){
+          prose=await reflect(JSON.parse(current.basic));
+        }else if(compose){
           const timeout=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
           const value=await Promise.race([compose(JSON.parse(current.basic),signal),timeout]);
-          if(!signal.aborted && Array.isArray(value)&&value.every(p=>typeof p==='string'))paragraphs=value;
+          if(!signal.aborted && Array.isArray(value)&&value.every(p=>typeof p==='string'))prose=value;
         }
       }catch{}
-      if(compose)metrics?.composition(Boolean(paragraphs?.length),performance.now()-started);
-      db.finish(row.request,paragraphs);
+      if(compose || reflect)metrics?.composition(Boolean(prose),performance.now()-started);
+      db.finish(row.request,prose);
     }
     for(;;){
       current=db.find(row.guest,row.day);
@@ -57,7 +59,9 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
       await delay(80);
     }
     const report=JSON.parse(current.basic);
-    if(current.prose && JSON.parse(current.prose))report.finalDailyParagraphs=JSON.parse(current.prose);
+    const prose=JSON.parse(current.prose ?? 'null');
+    if(Array.isArray(prose))report.finalDailyParagraphs=prose;
+    else if(prose)report.gptReflection=prose;
     return {report};
   }
   return async(req,res)=>{
@@ -98,7 +102,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
       if(!guest||!db.known(guest))throw problem(401,'SESSION_REQUIRED');
       if(concernAction)return send(200,concernReading(concernAction,body,{db,guest,day}));
       if(!uuid.test(body.profile))throw problem(400,'INVALID_PROFILE');
-      if(scoped)return send(200,await scopedReading(scoped,body,{db,day,guest,upstream,uuid,signs}));
+      if(scoped)return send(200,await scopedReading(scoped,body,{db,day,guest,upstream,uuid,signs,reflect}));
       let row=db.find(guest,day);
       if(row && row.profile!==body.profile)throw problem(409,'OTHER_PROFILE');
       if(row?.basic)return send(200,await finalize(db,row));
@@ -119,6 +123,7 @@ export function createGuestDaily(apiOrigin,{ledger,clock=()=>new Date(),basic,co
       if(!expected||!card||report.readingId!==requestId||report.fortuneType!=='DAILY'||report.cards.length!==1||
         card.position!==body.position||card.cardId!==expected.cardId||card.orientation!==expected.orientation)throw problem(502,'INVALID_READING');
       delete report.localDailyTicket;
+      delete report.gptReflection;
       delete report.finalDailyParagraphs;
       const base=reviewedDaily(report)??basic?.(report)??singlePositionFallback(report);
       if(Array.isArray(base)&&base.every(p=>typeof p==='string'))report.finalDailyParagraphs=base;

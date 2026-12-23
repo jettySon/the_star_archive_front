@@ -116,6 +116,9 @@ body:has(#directory[open]){overflow:hidden}
 .masthead,.pager,.utilities,.utilities button{display:flex;align-items:center}
 .masthead{position:absolute;inset:2.2% 2.6% auto;justify-content:space-between;z-index:4;pointer-events:none}
 .masthead>*{pointer-events:auto}
+.masthead .identity,.directory-top button{min-height:44px}
+.directory-top button{letter-spacing:inherit}
+.proof-top a,.dp-label a{color:inherit;text-decoration:none}
 .identity .publisher{width:3.9em;aspect-ratio:1.315;background:url(assets/press/quill.webp) center/contain no-repeat;mix-blend-mode:multiply}
 .masthead .identity{font-size:clamp(14px,min(1.62vw,2.85svh),36px);mix-blend-mode:multiply}
 .utilities{gap:1.3em;font-size:clamp(15px,min(1.55vw,2.8svh),30px)}

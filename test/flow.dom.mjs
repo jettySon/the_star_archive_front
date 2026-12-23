@@ -1,818 +1,547 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion } from 'three';
-import { build } from 'esbuild';
-import { buildPreview } from '../scripts/build.mjs';
-import { createRequire } from 'node:module';
-import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { currentSky } from '../src/reading.mjs';
-import { catalogConstellations, geocentricStars, observableStars, visibleConstellations } from '../src/observatory.mjs';
-import { buildConstellationField, pickConstellation } from '../src/constellation-field.mjs';
-import { celestialCenter } from '../src/star-map.mjs';
+import {createRequire} from 'node:module';
+import {setTimeout as delay} from 'node:timers/promises';
+import {buildPress} from '../scripts/build-press.mjs';
 
-const require = createRequire(import.meta.url);
-const { JSDOM } = require(process.env.JSDOM_MODULE ?? 'jsdom');
-const preview = await buildPreview();
-const seoulSite = { latitude: 37.5665, longitude: 126.978 };
+const {JSDOM}=createRequire(import.meta.url)(process.env.JSDOM_MODULE??'jsdom');
+const page=await buildPress({offline:false,gpt:true});
 
-function catalogGroupsAt(timestamp) {
-  return catalogConstellations(geocentricStars(new Date(timestamp)));
-}
-
-function shownGroupButtons(list) {
-  return [...list.querySelectorAll('button:not([hidden])')];
-}
-
-function assertShownGroups(list, expected) {
-  const buttons = shownGroupButtons(list);
-  assert.ok(buttons.every(button => !button.disabled));
-  assert.deepEqual(buttons.map(button => button.textContent.trim()).sort(), expected);
-}
-
-function assertAimedAt(direction, group) {
-  const target = celestialCenter(group.stars);
-  assert.equal(direction.textContent, `적경 ${Math.round(target.rightAscension) % 360}° · 적위 ${Math.round(target.declination)}°`);
-}
-
-function setSkyLayout(window, width = 1060, height = 600, left = 190, top = 120) {
-  const measure = window.HTMLElement.prototype.getBoundingClientRect;
-  window.HTMLElement.prototype.getBoundingClientRect = function () {
-    if (this.id !== 'sky-view') return measure.call(this);
-    return { width, height, x: left, y: top, left, top, right: left + width, bottom: top + height };
-  };
-}
-
-function setClientDimension(window, id, property, value) {
-  const base = Object.getOwnPropertyDescriptor(window.Element.prototype, property).get;
-  Object.defineProperty(window.HTMLElement.prototype, property, {
-    configurable: true,
-    get() { return this.id === id ? value : base.call(this); },
-  });
-}
-
-function openApp(t, setup = () => {}) {
-  const dom = new JSDOM(preview, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://star-archive.invalid/' });
-  t.after(() => dom.window.close());
-  const { window } = dom;
-  window.HTMLCanvasElement.prototype.getContext = () => null;
-  window.scrollTo = () => {};
-  window.matchMedia = () => ({ matches: false, addEventListener() {} });
-  window.fetch = () => { throw new Error('Standalone flow unexpectedly accessed a network'); };
-  setSkyLayout(window);
-  setup(window);
-  window.eval(window.document.querySelector('script[type="module"]').textContent);
-  return window;
-}
-
-function setClock(window, timestamp) {
-  const utc = Date.parse(timestamp);
-  const NativeDate = window.Date;
-  window.Date = class extends NativeDate {
-    constructor(...args) { super(...(args.length ? args : [utc])); }
-    static now() { return utc; }
-  };
-}
-
-const updateScreen = () => new Promise(resolve => setImmediate(resolve));
-
-async function waitForScreen(check) {
-  for (let attempt = 0; attempt < 50 && !check(); attempt++) await delay(10);
-  return check();
-}
-
-async function fillBirth(window, timeKnown, mode = 'daily') {
-  const document = window.document;
-  const id = value => document.getElementById(value);
-  document.querySelector(`[data-fortune="${mode}"]`).click();
-  id('birth-date').value = '1997-04-12';
-  if (timeKnown) id('birth-time').value = '15:40';
-  else id('unknown-time').click();
-  id('birth-form').requestSubmit();
-  await updateScreen();
-  assert.ok(id('birth').hidden);
-  assert.equal(id('chart').hidden, false);
-  return id;
-}
-
-test('first screen follows the device clock and shows the live sky before any birth input', t => {
-  let now = Date.parse('2026-12-07T14:59:59.000Z');
-  const ticks = [];
-  const { document } = openApp(t, window => {
-    const NativeDate = window.Date;
-    window.Date = class extends NativeDate {
-      constructor(...args) { super(...(args.length ? args : [now])); }
-      static now() { return now; }
-    };
-    window.setInterval = (callback, interval) => {
-      ticks.push({ callback, interval });
-      return ticks.length;
-    };
-  });
-  assert.equal(document.body.dataset.stage, 'birth');
-  assert.equal(document.getElementById('birth-dialog').open, false);
-  assert.equal(document.getElementById('birth-form').hidden, true);
-  assert.equal(document.getElementById('birth-date').value, '');
-  assert.equal(document.getElementById('study').hidden, false);
-  assert.equal(document.getElementById('sky-explorer').hidden, false);
-  const time = document.getElementById('sky-time');
-  assert.match(time.textContent, /KST/);
-  assert.equal(Date.parse(time.dateTime), now);
-  const originalTime = time.textContent;
-  const positions = document.getElementById('sky-positions');
-  const { currentSun, currentMoon } = currentSky(new Date(now));
-  assert.ok(positions.textContent.includes(currentSun.sign));
-  assert.ok(positions.textContent.includes(currentMoon.sign));
-
-  const refresh = ticks.find(({ interval }) => interval === 1000);
-  assert.ok(refresh, 'Live clock schedules a one-second update');
-  now += 1000;
-  refresh.callback();
-  assert.equal(Date.parse(time.dateTime), now);
-  assert.notEqual(time.textContent, originalTime);
-  assert.equal(document.getElementById('birth-date').max, '2026-12-08');
-});
-
-test('the Earth-centered sky starts aimed at a constellation from the full catalog', t => {
-  const time = '2026-12-07T01:45:00.000Z';
-  const window = openApp(t, window => setClock(window, time));
-  const { document } = window;
-  const list = document.getElementById('live-constellations');
-  const detail = document.getElementById('live-constellation-detail');
-  const view = document.getElementById('sky-view');
-  const direction = document.getElementById('sky-direction');
-  const groups = catalogGroupsAt(time);
-  const expected = groups.toSorted((a, b) => b.segments.length - a.segments.length)[0];
-  assert.equal(document.getElementById('observing-city'), null);
-  assertShownGroups(list, groups.map(group => group.name).sort());
-  assert.deepEqual(shownGroupButtons(list).filter(button => button.getAttribute('aria-pressed') === 'true')
-    .map(button => button.dataset.constellation), [expected.id]);
-  assert.ok(detail.textContent.includes(expected.name));
-  assert.equal(document.getElementById('reset-sky').hidden, false);
-  assert.equal(shownGroupButtons(document.getElementById('constellation-targets')).length, 0);
-  assertAimedAt(direction, expected);
-
-  const next = shownGroupButtons(list).find(button => button.dataset.constellation !== expected.id);
-  assert.ok(next);
-  const previousDirection = direction.textContent;
-  next.click();
-  assert.deepEqual(shownGroupButtons(list).filter(button => button.getAttribute('aria-pressed') === 'true')
-    .map(button => button.textContent.trim()), [next.textContent.trim()]);
-  assert.ok(detail.textContent.includes(next.textContent.trim()));
-  assert.doesNotMatch(detail.textContent, /지평선|맨눈/);
-  assertAimedAt(direction, groups.find(group => group.id === next.dataset.constellation));
-  assert.notEqual(direction.textContent, previousDirection);
-  assert.equal(document.body.dataset.stage, 'birth');
-
-  assert.equal(view.tabIndex, 0);
-  const originalDirection = direction.textContent;
-  const turn = new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true });
-  view.dispatchEvent(turn);
-  assert.equal(turn.defaultPrevented, true);
-  assert.notEqual(direction.textContent, originalDirection);
-  const keyDirection = direction.textContent;
-  const pointer = { pointerId: 2, isPrimary: true, button: 0, buttons: 1, clientY: 80 };
-  view.dispatchEvent(new window.PointerEvent('pointerdown', { ...pointer, clientX: 120 }));
-  view.dispatchEvent(new window.PointerEvent('pointermove', { ...pointer, clientX: 200 }));
-  view.dispatchEvent(new window.PointerEvent('pointerup', { ...pointer, clientX: 200 }));
-  assert.notEqual(direction.textContent, keyDirection);
-  const afterDrag = direction.textContent;
-  for (let step = 0; step < 30; step++) {
-    view.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-  }
-  assert.equal(direction.textContent, afterDrag, 'Horizontal rotation comes back around after 360°');
-});
-
-test('every visible constellation has a sky marker with name preview, visit, and return', t => {
-  const time = '2026-12-07T01:45:00.000Z';
-  const window = openApp(t, window => setClock(window, time));
-  const { document } = window;
-  const id = value => document.getElementById(value);
-  const stars = geocentricStars(new Date(time));
-  const groups = catalogConstellations(stars);
-  const skyView = id('sky-view');
-  const markers = id('constellation-targets');
-  const tooltip = id('constellation-tooltip');
-  const tooltipName = id('constellation-tooltip-name');
-  const visit = id('visit-constellation');
-  const reset = id('reset-sky');
-  const markerFor = group => markers.querySelector(`button[data-constellation="${group.id}"]`);
-
-  assert.equal(shownGroupButtons(markers).length, 0);
-  reset.click();
-  assert.deepEqual(shownGroupButtons(markers).map(button => button.dataset.constellation).sort(),
-    groups.map(group => group.id).sort());
-  assert.ok(groups.every(group => markerFor(group).getAttribute('aria-label').includes(group.name)));
-  skyView.focus();
-  assert.equal(tooltip.hidden, true);
-  assert.equal(reset.hidden, true);
-
-  const group = groups[1];
-  const marker = markerFor(group);
-  marker.dispatchEvent(new window.PointerEvent('pointerenter', { pointerType: 'mouse' }));
-  assert.equal(tooltipName.textContent, group.name);
-  assert.equal(tooltip.hidden, false);
-  assert.equal(visit.hidden, true);
-  skyView.dispatchEvent(new window.PointerEvent('pointerleave', { pointerType: 'mouse' }));
-  assert.equal(tooltip.hidden, true);
-
-  marker.focus();
-  assert.equal(tooltipName.textContent, group.name);
-  assert.equal(tooltip.hidden, false);
-  marker.click();
-  assert.equal(visit.hidden, false);
-  assert.equal(document.activeElement, visit);
-
-  const bounds = skyView.getBoundingClientRect();
-  const field = buildConstellationField({ stars, groups, overview: true }, { orientation: new Quaternion() }, bounds);
-  const [fromId, toId] = field.groups[0].segments[0];
-  const from = field.stars.get(fromId);
-  const to = field.stars.get(toId);
-  const x = (from.x + to.x) / 2;
-  const y = (from.y + to.y) / 2;
-  assert.equal(pickConstellation(field, x, y)?.id, groups[0].id);
-  skyView.dispatchEvent(new window.PointerEvent('click', {
-    pointerType: 'touch', detail: 1, bubbles: true, clientX: bounds.left + x, clientY: bounds.top + y,
-  }));
-  assert.equal(tooltipName.textContent, groups[0].name);
-  assert.equal(visit.hidden, false);
-  assert.equal(reset.hidden, true);
-
-  visit.click();
-  assert.equal(tooltip.hidden, true);
-  assert.equal(shownGroupButtons(markers).length, 0);
-  assert.equal(reset.hidden, false);
-  assert.equal(document.activeElement, id('sky-view'));
-  assertAimedAt(id('sky-direction'), groups[0]);
-
-  reset.click();
-  assert.equal(reset.hidden, true);
-  assert.equal(document.activeElement, markerFor(groups[0]));
-  assert.equal(shownGroupButtons(markers).length, groups.length);
-});
-
-test('the fortune menu opens the birth form alongside the live sky', t => {
-  const window = openApp(t);
-  const { document } = window;
-  const id = name => document.getElementById(name);
-  const dialog = id('birth-dialog');
-  const form = id('birth-form');
-  const daily = document.querySelector('[data-fortune="daily"]');
-  const dateTrigger = id('birth-date-trigger');
-  const datePanel = id('birth-date-panel');
-
-  assert.equal(dialog.tagName, 'DIALOG');
-  assert.equal(form.hidden, true);
-  assert.deepEqual([...id('fortune-options').querySelectorAll('button')].map(button => button.textContent), [
-    '오늘의 운세 1장', '2027 신년운세 3장', '내 운세 총합 5장',
-  ]);
-  assert.equal(daily.getAttribute('aria-haspopup'), 'dialog');
-  assert.equal(daily.getAttribute('aria-controls'), dialog.id);
-  daily.click();
-  assert.equal(dialog.open, true);
-  assert.equal(id('fortune-heading').textContent, '오늘의 운세');
-  assert.equal(form.hidden, false);
-  assert.equal(document.activeElement, dateTrigger);
-  id('close-birth').click();
-  assert.equal(form.hidden, true);
-  assert.equal(dialog.open, false);
-  assert.equal(document.activeElement, daily);
-
-  const annual = document.querySelector('[data-fortune="annual"]');
-  annual.click();
-  assert.equal(id('fortune-heading').textContent, '2027 신년운세');
-  assert.equal(id('birth-submit-label').textContent, '태어난 날의 하늘 보기');
-  id('close-birth').click();
-  assert.equal(document.activeElement, annual);
-
-  daily.click();
-  dateTrigger.click();
-  assert.equal(datePanel.hidden, false);
-  document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  assert.equal(datePanel.hidden, true);
-  assert.equal(dialog.open, true);
-  assert.equal(document.activeElement, dateTrigger);
-  dateTrigger.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  assert.equal(dialog.open, false);
-  assert.equal(document.activeElement, daily);
-
-  assert.equal(id('study').hidden, false);
-  assert.equal(id('sky-explorer').hidden, false);
-  assert.equal(shownGroupButtons(id('live-constellations')).length, catalogGroupsAt('2026-12-07T01:45:00.000Z').length);
-  const motion = id('study-motion');
-  assert.equal(motion.textContent, '장면 멈추기');
-  motion.click();
-  assert.equal(motion.textContent, '장면 움직이기');
-  motion.click();
-  assert.equal(motion.textContent, '장면 멈추기');
-});
-
-test('custom birth pickers submit a valid leap date and exact minute as ISO values', async t => {
-  const window = openApp(t, window => setClock(window, '2026-12-07T02:00:00.000Z'));
-  const { document } = window;
-  const id = name => document.getElementById(name);
-  const dateTrigger = id('birth-date-trigger');
-  const datePanel = id('birth-date-panel');
-  const timeTrigger = id('birth-time-trigger');
-  const timePanel = id('birth-time-panel');
-  const date = id('birth-date');
-  const time = id('birth-time');
-  const form = id('birth-form');
-  const unknown = id('unknown-time');
-
-  document.querySelector('[data-fortune="daily"]').click();
-  assert.equal(date.min, '1900-01-01');
-  assert.equal(date.max, '2026-12-07');
-  dateTrigger.click();
-  assert.equal(dateTrigger.getAttribute('aria-expanded'), 'true');
-  assert.equal(datePanel.querySelector('.picker-day[data-date="2026-12-08"]').disabled, true);
-  const chooseYear = year => {
-    datePanel.querySelector('.picker-period-trigger[data-period="year"]').click();
-    const yearInput = datePanel.querySelector('.picker-year-input');
-    yearInput.value = String(year);
-    yearInput.dispatchEvent(new window.Event('input', { bubbles: true }));
-    datePanel.querySelector('.picker-year-go').click();
-  };
-  const chooseMonth = month => {
-    datePanel.querySelector(`.picker-choice-grid[data-view="month"] .picker-choice[data-value="${month}"]`).click();
-  };
-  chooseYear(1900);
-  chooseMonth(1);
-  assert.equal(datePanel.querySelector('.picker-nav[data-direction="previous"]').disabled, true);
-  chooseYear(2000);
-  chooseMonth(2);
-  datePanel.querySelector('.picker-day[data-date="2000-02-29"]').click();
-  assert.equal(date.value, '2000-02-29');
-
-  dateTrigger.click();
-  timeTrigger.click();
-  assert.equal(datePanel.hidden, true);
-  assert.equal(timePanel.hidden, false);
-  const enterTimePart = (field, value) => {
-    id(field).value = value;
-    id(field).dispatchEvent(new window.Event('input', { bubbles: true }));
-  };
-  const confirmTime = timePanel.querySelector('.picker-time-confirm');
-  enterTimePart('birth-time-hour', '15');
-  enterTimePart('birth-time-minute', '60');
-  assert.equal(confirmTime.disabled, true);
-  enterTimePart('birth-time-minute', '37');
-  confirmTime.click();
-  assert.equal(time.value, '15:37');
-
-  timeTrigger.click();
-  unknown.click();
-  assert.equal(timeTrigger.disabled, true);
-  assert.equal(timeTrigger.getAttribute('aria-expanded'), 'false');
-  assert.equal(timePanel.hidden, true);
-  const unknownBirth = new window.FormData(form);
-  assert.equal(unknownBirth.get('date'), '2000-02-29');
-  assert.equal(unknownBirth.has('time'), false);
-  unknown.click();
-  assert.equal(timeTrigger.disabled, false);
-  assert.equal(new window.FormData(form).get('time'), '15:37');
-  form.requestSubmit();
-  await updateScreen();
-  assert.equal(id('birth-dialog').open, false);
-  assert.equal(id('chart').hidden, false);
-  assert.ok(id('chart').querySelector('[aria-label=달]'));
-});
-
-test('the Earth-centered sky includes constellations below the former city horizon', t => {
-  const present = '2026-12-07T01:45:00.000Z';
-  const window = openApp(t, window => setClock(window, present));
-  const { document } = window;
-  const id = name => document.getElementById(name);
-  const time = id('sky-time');
-  const list = id('live-constellations');
-  const catalog = catalogGroupsAt(present);
-  const orion = catalog.find(group => group.id === 'orion');
-  const localGroups = visibleConstellations(observableStars(new Date(present), seoulSite));
-
-  assert.ok(orion);
-  assert.ok(localGroups.every(group => group.id !== orion.id), 'Orion was below the former Seoul horizon');
-  assert.equal(Date.parse(time.dateTime), Date.parse(present));
-  assertShownGroups(list, catalog.map(group => group.name).sort());
-  id('reset-sky').click();
-  const marker = id('constellation-targets').querySelector(`button[data-constellation="${orion.id}"]`);
-  assert.ok(marker && !marker.hidden);
-  marker.click();
-  id('visit-constellation').click();
-
-  assert.equal(id('birth').hidden, false);
-  assert.equal(id('birth-dialog').open, false);
-  assert.equal(id('live-constellations').querySelector(`[data-constellation="${orion.id}"]`).getAttribute('aria-pressed'), 'true');
-  assertAimedAt(id('sky-direction'), orion);
-});
-
-test('live sky lets users inspect one body at a time', t => {
-  const { document } = openApp(t, window => setClock(window, '2026-12-07T02:00:00Z'));
-  const sun = document.getElementById('inspect-sun');
-  const moon = document.getElementById('inspect-moon');
-  const inspection = document.getElementById('planet-inspection');
-  const name = document.getElementById('planet-name');
-  const detail = document.getElementById('sky-detail');
-  const source = document.getElementById('sky-source');
-  const previewCanvas = document.getElementById('planet-preview');
-  const direction = document.getElementById('sky-direction');
-  const startingDirection = direction.textContent;
-  assert.equal(inspection.hidden, true);
-  assert.equal(detail.hidden, true);
-  assert.equal(previewCanvas.tagName, 'CANVAS');
-
-  sun.click();
-  assert.equal(sun.getAttribute('aria-pressed'), 'true');
-  assert.equal(moon.getAttribute('aria-pressed'), 'false');
-  assert.equal(inspection.hidden, false);
-  assert.equal(detail.hidden, false);
-  assert.equal(name.textContent, '태양');
-  assert.match(source.textContent, /JPL/);
-  assert.notEqual(direction.textContent, startingDirection);
-
-  moon.click();
-  assert.equal(sun.getAttribute('aria-pressed'), 'false');
-  assert.equal(moon.getAttribute('aria-pressed'), 'true');
-  assert.equal(detail.hidden, false);
-  assert.equal(name.textContent, '달');
-  assert.match(detail.textContent, /밝은 면\s+3\.7%/);
-  assert.match(source.textContent, /NASA SVS/);
-
-  moon.click();
-  assert.equal(moon.getAttribute('aria-pressed'), 'false');
-  assert.equal(inspection.hidden, true);
-  assert.equal(detail.hidden, true);
-  assert.equal(direction.textContent, startingDirection);
-});
-
-test('known birth time reaches single-card reading through keyboard navigation', async t => {
-  const window = openApp(t);
-  const id = await fillBirth(window, true);
-  assert.equal(id('chart').querySelector('time').dateTime, '1997-04-12T15:40');
-  assert.match(id('chart').querySelector('.journal-list').textContent, /태양양자리/);
-  id('chart').querySelector('[aria-label=토성]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  await updateScreen();
-  assert.equal(id('chart').querySelector('[aria-label=토성]').getAttribute('aria-pressed'), 'true');
-  id('chart').querySelector('.journal-switch button:last-child').click();
-  await updateScreen();
-  assert.match(id('chart').querySelector('time').textContent, /KST/);
-  assert.ok(id('chart').querySelector('[aria-label=해왕성]'));
-  assert.equal(id('chart').querySelector('.chart-draw').textContent.trim(), '카드 1장 뽑기');
-  id('chart').querySelector('.chart-draw').click();
-  await updateScreen();
-  assert.equal(id('position'), null);
-  assert.equal(id('shuffle').classList.contains('constellation-action--primary'), false);
-  assert.ok(id('reveal').classList.contains('constellation-action--primary'));
-  assert.equal(window.document.querySelector('.deck-style-options'), null);
-  assert.equal(id('wheel').querySelector('.fan-card[tabindex="0"]').dataset.index, '0');
-  id('wheel').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-  await updateScreen();
-  const card = window.document.activeElement;
-  assert.equal(card.getAttribute('aria-label'), '덱의 78번째 카드');
-  card.click();
-  await updateScreen();
-  id('reveal').click();
-  await updateScreen();
-  assert.equal(id('reading').hidden, false);
-  assert.equal(id('reading-title').textContent, '오늘의 운세');
-  assert.equal(id('reading').querySelectorAll('.reading-spread-card').length, 1);
-  assert.match(id('reading-unavailable').textContent, /서버에서 실행/);
-  assert.equal(id('reading-lead'), null);
-  assert.equal(id('reading-evidence'), null);
-  assert.equal(id('reading').querySelector('button'), null);
-  id('restart').click();
-  await updateScreen();
-  assert.equal(id('birth').hidden, false);
-});
-
-test('the annual forecast omits today and supports three-card drag navigation and restart', async t => {
-  const window = openApp(t, window => {
-    setClock(window, '2026-12-07T01:45:00.000Z');
-    setClientDimension(window, 'wheel', 'clientWidth', 360);
-    window.matchMedia = () => ({ matches: true, addEventListener() {} });
-  });
-  const id = await fillBirth(window, false, 'annual');
-  assert.match(id('chart').querySelector('.journal-list').textContent, /달시각 미상/);
-  assert.equal(id('chart').querySelectorAll('.journal-switch button').length, 1);
-  assert.equal(id('chart').querySelector('.chart-draw').textContent.trim(), '카드 3장 뽑기');
-  id('chart').querySelector('.chart-draw').click();
-  await updateScreen();
-  const wheel = id('wheel');
-  assert.deepEqual([...window.document.querySelectorAll('.deck-tools > #shuffle, .deck-controls > #reveal')].map(button => button.id), ['shuffle', 'reveal']);
-  wheel.setPointerCapture = () => {};
-  function drag(type, x) {
-    wheel.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX: x }));
-  }
-  drag('pointerdown', 200);
-  drag('pointermove', 90);
-  assert.equal(wheel.querySelector('.fan-card[tabindex="0"]').dataset.index, '0');
-  drag('pointerup', 90);
-  await updateScreen();
-  assert.equal(wheel.querySelector('.fan-card[tabindex="0"]').dataset.index, '3');
-  assert.equal(id('reveal').disabled, true);
-  assert.equal(wheel.querySelectorAll('.fan-card').length, 78);
-  assert.equal(wheel.querySelectorAll('.fan-card[data-front]').length, 7);
-  const center = wheel.querySelector('.fan-card[data-index="3"]');
-  center.click();
-  await updateScreen();
-  assert.equal(center.getAttribute('aria-pressed'), 'true');
-  assert.doesNotMatch(center.textContent, /✓/);
-  id('shuffle').click();
-  await updateScreen();
-  assert.equal(id('progress').textContent, '3장 중 0장 선택');
-  assert.equal(id('shuffle-status').textContent, '78장을 다시 섞었어요.');
-  for (const card of [...wheel.querySelectorAll('.fan-card[data-front]')].slice(1, 4)) card.click();
-  await updateScreen();
-  assert.equal(id('progress').textContent, '3장 중 3장 선택');
-  id('reveal').click();
-  await updateScreen();
-  const spread = [...id('reading').querySelectorAll('.reading-spread-card')];
-  assert.deepEqual(spread.map(card => card.style.animationDelay), ['80ms', '230ms', '380ms']);
-  assert.equal(id('reading-title').textContent, '2027 신년운세');
-  assert.equal(id('reading-title').querySelector('.reading-title-year').textContent, '2027');
-  assert.deepEqual(spread.map(card => card.querySelector('p').textContent), [
-    '올해의 주제', '열어볼 기회', '실천 방향',
-  ]);
-  assert.equal(id('reading-cards-heading'), null);
-  id('restart').click();
-  await updateScreen();
-  assert.equal(id('birth').hidden, false);
-  assert.equal(id('study').hidden, false);
-  assert.equal(id('sky-explorer').hidden, false);
-  assert.equal(id('reset-sky').hidden, false);
-  assert.equal(shownGroupButtons(id('live-constellations')).filter(button => button.getAttribute('aria-pressed') === 'true').length, 1);
-  assert.equal(shownGroupButtons(id('constellation-targets')).length, 0);
-  assert.equal(id('birth-dialog').open, false);
-  assert.equal(id('birth-date').value, '');
-  assert.equal(id('birth-time').disabled, false);
-  assert.equal(id('birth-time').required, true);
-  assert.equal(window.document.activeElement.dataset.fortune, 'annual');
-});
-
-test('the life forecast presents all five roles and starts with a clean deck after restarting', async t => {
-  const window = openApp(t, window => {
-    window.matchMedia = () => ({ matches: true, addEventListener() {} });
-  });
-  const id = await fillBirth(window, true, 'life');
-  assert.equal(id('chart-heading').textContent, '내 운세 총합');
-  assert.equal(id('chart').querySelectorAll('.journal-figure > svg').length, 1);
-  assert.ok(id('chart').querySelector('[aria-label=달]'));
-  id('chart').querySelector('.chart-draw').click();
-  await updateScreen();
-  const cards = [...id('wheel').querySelectorAll('.fan-card[data-front]')];
-  for (const card of cards.slice(0, 6)) card.click();
-  await updateScreen();
-  assert.equal(id('progress').textContent, '5장 중 5장 선택');
-  assert.equal(cards[5].getAttribute('aria-pressed'), 'false');
-  cards[1].click();
-  await updateScreen();
-  assert.equal(id('reveal').disabled, true);
-  cards[5].click();
-  await updateScreen();
-  id('reveal').click();
-  await updateScreen();
-  assert.equal(id('reading-title').textContent, '내 운세 총합');
-  const spread = [...id('reading').querySelectorAll('.reading-spread-card:not([hidden])')];
-  assert.equal(spread.length, 5);
-  assert.deepEqual(spread.map(card => card.querySelector('p').textContent), [
-    '과거', '현재', '반복되는 패턴', '내가 가진 힘', '앞으로의 방향',
-  ]);
-  assert.equal(id('reading-lead'), null);
-  id('restart').click();
-  await updateScreen();
-  assert.equal(id('birth').hidden, false);
-  await fillBirth(window, true, 'life');
-  assert.equal(id('chart').querySelectorAll('.journal-figure > svg').length, 1);
-  id('chart').querySelector('.chart-draw').click();
-  await updateScreen();
-  assert.equal(id('progress').textContent, '5장 중 0장 선택');
-});
-
-test('the result view renders the supplied fortune report without local interpretation', async () => {
-  const { outputFiles } = await build({
-    entryPoints: [fileURLToPath(new URL('../src/reading-view.tsx', import.meta.url))],
-    bundle: true, write: false, format: 'cjs', platform: 'node', packages: 'external', jsx: 'automatic',
-  });
-  const componentModule = { exports: {} };
-  new Function('module', 'require', outputFiles[0].text)(componentModule, require);
-  const { ReadingView } = componentModule.exports;
-  const { createElement } = require('react');
-  const { renderToStaticMarkup } = require('react-dom/server');
-  const report = {
-    readingId: 'test-report', fortuneType: 'DAILY',
-    summary: { text: '응답 요약' },
-    synthesis: { text: '응답 종합 해석' },
-    cards: [{
-      card: { cardId: 'MA04', position: 17, orientation: 'REVERSED' }, role: 'TODAY', roleLabel: '응답 카드 자리', symbolism: '응답 카드 상징',
-      roleMeaning: '응답 카드 해석', lifeExample: '응답 생활 예시', celestialConnections: [{ text: '응답 천체 연결' }],
-    }],
-    reflections: [{ role: 'TODAY', question: '응답 성찰 질문', action: '응답 실천' }],
-    evidence: [{ id: 'ASTROLOGY:test', kind: 'ASTROLOGY', text: '응답 천체 근거' }],
-  };
-  const result = JSDOM.fragment(renderToStaticMarkup(createElement(ReadingView, {
-    chart: { mode: 'daily' }, cards: [{ id: 'MA04', name_ko: '황제' }], report,
-  })));
-  assert.equal(result.querySelector('#reading-unavailable'), null);
-  assert.equal(result.querySelector('.reading-card-frame').textContent, '황제');
-  assert.equal(result.querySelector('.reading-spread-card p').textContent, '응답 카드 자리 · 역방향');
-  assert.deepEqual([...result.querySelectorAll('#reading-lead p')].map(p => p.textContent), ['응답 요약', '응답 종합 해석']);
-  assert.match(result.querySelector('.reading-entry-copy').textContent, /응답 카드 해석.*응답 천체 연결/);
-  assert.match(result.querySelector('.reading-reflection').textContent, /응답 성찰 질문.*응답 실천/);
-  assert.match(result.querySelector('#reading-reasons').textContent, /응답 천체 근거/);
-});
-
-for (const missingAt of [null, 'selection', 'reading']) {
-  test(missingAt ? `the connected draw replaces a missing session during ${missingAt}`
-    : 'the connected draw retries a temporary failure with the same session and request ID', async t => {
-    const requests = [];
-    const sessionId = '00000000-0000-4000-8000-000000000001';
-    const replacementId = '00000000-0000-4000-8000-000000000002';
-    const drawPath = './api/v1/fortune-draw-sessions';
-    const selectionPath = id => `${drawPath}/${id}/selection`;
-    const readingPath = './api/v1/fortune-readings';
-    const roles = ['YEAR_THEME', 'OPPORTUNITY', 'ACTION_DIRECTION'];
-    const returnedCards = ['MA04', 'MA07', 'MA12'];
-    const positions = [3, 1, 2];
-    const selections = roles.map((role, index) => ({
-      role, card: { position: positions[index], cardId: returnedCards[index], orientation: 'UPRIGHT' },
-    }));
-    const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
-    const missingSession = () => reply({ code: 'DRAW_SESSION_NOT_FOUND' }, 404);
-    let temporarilyUnavailable = true;
-    const window = openApp(t, window => {
-      const embedded = window.document.getElementById('deck-data');
-      const cards = JSON.parse(embedded.textContent);
-      embedded.remove();
-      window.fetch = async (path, options) => {
-        if (path === './assets/cards.json') return reply(cards);
-        if (path === './assets/ephemeris.bin') return reply(null, 404);
-        const body = JSON.parse(options.body);
-        requests.push({ path, method: options.method, body });
-        if (path === drawPath) {
-          return reply({
-            sessionId: requests.length === 1 ? sessionId : replacementId,
-            positionCount: 78, roles, state: 'OPEN', fortuneType: 'NEW_YEAR_2027',
-          });
+async function open(t,edition='daily',search='',setup=()=>{}){
+  const calls=[], errors=[];
+  const dom=new JSDOM(page,{url:'http://127.0.0.1:4173/'+search+'#'+edition,runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w){
+      setup(w);
+      w.addEventListener('error',e=>errors.push(e.message));
+      w.scrollTo=w.HTMLElement.prototype.scrollIntoView=w.HTMLElement.prototype.scrollTo=()=>{};
+      w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+      w.ResizeObserver=class {observe(){} disconnect(){}};
+      w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+      w.HTMLDialogElement.prototype.close=function(){this.open=false};
+      w.HTMLCanvasElement.prototype.getContext=()=>new Proxy({
+        measureText:()=>({width:10}),createRadialGradient:()=>({addColorStop(){}}),
+        createLinearGradient:()=>({addColorStop(){}}),
+      },{get:(obj,key)=>obj[key]??(()=>{})});
+      w.fetch=async (path,opts)=>{
+        const request=JSON.parse(opts.body);
+        calls.push([path,request]);
+        const reflection={scores:{work:60,relationships:85,money:48},pair:'태어날 때와 지금의 조합',connection:'내 카드와 하늘의 연결',sky:['계산한 하늘'],passage:'카드 해설 <br>',question:'어떤 일이 떠오르나요?',title:'새 제목',work:'업무 장면',
+          relationships:'관계 해설',money:'재물 해설',action:'실천 문장',reason:'해석의 근거'};
+        const section=key=>({score:70,basis:'하늘 근거 '+key,title:'제목 '+key,reading:'본문 '+key,action:'실천 '+key});
+        if(request.spread!=='DAILY'){
+          reflection.details=request.cards.map(c=>section(c.id));
+          reflection.letter='맺음말 원고';
+          if(request.pairs)reflection.fields=Object.fromEntries(['work','love','people','money','rest']
+            .map((key,i)=>[key,section(key+' '+request.pairs[i].join('/'))]));
+          else reflection.intersection='교차점 원고';
         }
-        if (path.endsWith('/selection')) {
-          if (missingAt === 'selection' && path === selectionPath(sessionId)) return missingSession();
-          return reply({ state: 'SELECTED', selections });
-        }
-        if (missingAt === 'reading' && body.drawSessionId === sessionId) return missingSession();
-        if (temporarilyUnavailable) {
-          temporarilyUnavailable = false;
-          return reply({ code: 'KNOWLEDGE_UNAVAILABLE' }, 503);
-        }
-        return reply({
-          readingId: body.requestId, fortuneType: 'NEW_YEAR_2027',
-          summary: { text: '서버 요약' }, synthesis: { text: '세 자리의 서버 종합' },
-          cards: selections.map(({ role, card }, index) => ({
-            role, card, roleLabel: ['올해의 주제', '열어볼 기회', '실천 방향'][index],
-            roleMeaning: `서버 카드 해석 ${index + 1}`, symbolism: '', lifeExample: '', celestialConnections: [],
-          })),
-          reflections: [], evidence: [],
-        });
+        return {ok:true,json:async()=>({reflection})};
       };
-    });
-    const submit = window.document.querySelector('#birth-form [type="submit"]');
-    assert.ok(await waitForScreen(() => !submit.disabled), 'The connected card catalog should enable the form');
-    const id = await fillBirth(window, false, 'annual');
-    id('chart').querySelector('.chart-draw').click();
-    assert.ok(await waitForScreen(() => id('wheel')), window.document.querySelector('.fortune-feedback')?.textContent);
-    for (const position of positions) id('wheel').querySelector(`[data-index="${position - 1}"]`).click();
-    await updateScreen();
-    id('reveal').click();
-    const alert = await waitForScreen(() => window.document.querySelector('.fortune-feedback[role="alert"]'));
-    assert.match(alert?.textContent ?? '', /해석 자료/);
-    assert.equal(id('shuffle').getAttribute('aria-disabled'), 'true');
-    assert.equal(id('reveal').textContent, '해석 다시 요청');
-    id('reveal').click();
-    assert.ok(await waitForScreen(() => id('reading')), 'The retried reading should be displayed');
-    const activeSessionId = missingAt ? replacementId : sessionId;
-    assert.deepEqual(requests.map(({ method, path }) => [method, path]), [
-      ['POST', drawPath],
-      ...(missingAt ? [
-        ['PUT', selectionPath(sessionId)],
-        ...(missingAt === 'reading' ? [['POST', readingPath]] : []),
-        ['POST', drawPath],
-      ] : []),
-      ['PUT', selectionPath(activeSessionId)],
-      ['POST', readingPath],
-      ['PUT', selectionPath(activeSessionId)],
-      ['POST', readingPath],
-    ]);
-    for (const { path, method, body } of requests) {
-      if (path === drawPath) assert.deepEqual(body, { fortuneType: 'NEW_YEAR_2027' });
-      if (method === 'PUT') assert.deepEqual(body, { positions });
-    }
-    const readings = requests.filter(request => request.path === readingPath);
-    const reportRequest = readings.at(-1).body;
-    assert.deepEqual(reportRequest, { requestId: reportRequest.requestId, drawSessionId: activeSessionId, natal: { sunSign: 'ARIES' } });
-    assert.deepEqual(readings.at(-2).body, reportRequest);
-    if (missingAt === 'reading') assert.notEqual(readings[0].body.requestId, reportRequest.requestId);
-    assert.equal(id('reading-unavailable'), null);
-    assert.match(id('reading-lead').textContent, /세 자리의 서버 종합/);
-    assert.deepEqual([...id('reading').querySelectorAll('.reading-entry h3')].map(heading => heading.textContent), ['황제', '전차', '매달린 사람']);
-    assert.match(id('reading').textContent, /서버 카드 해석 3/);
-  });
+    }});
+  const w=dom.window,doc=w.document;
+  t.after(()=>{w.close();assert.deepEqual(errors,[])});
+  const find=selector=>doc.querySelector(selector);
+  async function wait(selector){
+    for(let i=0;i<100&&!find(selector)&&!errors.length;i++)await delay(10);
+    assert.ok(find(selector),selector+' '+errors.join(', '));
+    return find(selector);
+  }
+  async function fill(selector,text){
+    const el=await wait(selector);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,text);
+    el.dispatchEvent(new w.Event('input',{bubbles:true}));
+    await delay(0);
+  }
+  await wait('#admit');
+  await delay(30);
+  return {w,doc,calls,find,wait,fill};
 }
 
-test('without WebGL, the reduced-motion Canvas draws and reorients the rings, stars, and visible Sun', t => {
-  const time = '2026-12-07T02:00:00Z';
-  const viewport = { width: 320, height: 295 };
-  const arcs = [];
-  const paths = [];
-  let path;
-  let webglAttempts = 0;
-  const noOp = () => {};
-  const window = openApp(t, window => {
-    setClock(window, time);
-    const gradient = { addColorStop: noOp };
-    const context = {
-      arc: (...args) => arcs.push(args),
-      drawImage: noOp,
-      createRadialGradient: () => gradient,
-      createLinearGradient: () => gradient,
-      setTransform: noOp, clearRect: noOp, fillRect: noOp,
-      fill: noOp, save: noOp, restore: noOp, translate: noOp, rotate: noOp,
-      clip: noOp, scale: noOp, setLineDash: noOp,
-      ellipse: noOp, rect: noOp, closePath: noOp,
-      beginPath: () => { path = []; },
-      moveTo: (x, y) => path.push([x, y]),
-      lineTo: (x, y) => path.push([x, y]),
-      stroke: () => paths.push(path),
-    };
-    window.WebGL2RenderingContext = class {};
-    window.HTMLCanvasElement.prototype.getContext = function getContext(type) {
-      if (this.id === 'sky-3d' && type === 'webgl2') webglAttempts += 1;
-      return this.id === 'sky' ? context : null;
-    };
-    setClientDimension(window, 'sky', 'clientWidth', 320);
-    setClientDimension(window, 'sky', 'clientHeight', 568);
-    setSkyLayout(window, viewport.width, viewport.height, 0, 44);
-    window.matchMedia = () => ({ matches: true, addEventListener: noOp });
-    window.requestAnimationFrame = () => assert.fail('Reduced motion should skip the animation loop');
+async function reachDeck(t,edition){
+  const app=await open(t,edition);
+  const {find,wait,fill}=app;
+  find('#admit').click();
+  await wait('.reader[open]');
+  await fill('#reader-who','가상 독자');
+  await fill('#reader-birth','19970412');
+  if(edition==='daily')find('.reader-unsure input').click();
+  else await fill('#reader-clock','1540');
+  find('.reader-entry').requestSubmit();
+  const button=await wait('.obs-next');
+  assert.match(button.textContent,/카드/);
+  button.click();
+  await wait('.dp-card[tabindex="0"]');
+  assert.equal(app.w.localStorage.length,0);
+  return app;
+}
+
+const profileKey='star-archive.press.profile.v1';
+const reader={name:'가상 독자',date:'1997-04-12',readerTime:'15:40'};
+const savedProfile=w=>JSON.parse(w.localStorage.getItem(profileKey));
+const restoreTab=w=>next=>{
+  for(const [key,value] of Object.entries(w.localStorage))next.localStorage.setItem(key,value);
+};
+const withProfile=profile=>w=>w.localStorage.setItem(profileKey,JSON.stringify(profile));
+
+test('logo buttons on covers, the directory and the birth form all open the daily cover',async t=>{
+  const {find,wait,w}=await open(t,'annual');
+  const logo='button[aria-label="별도서관 홈"]';
+  async function homeFrom(where){
+    (await wait(where+' '+logo)).click();
+    await wait('body.home #cover[data-edition="0"]');
+    assert.equal(w.location.hash,'#daily');
+    assert.equal(find('dialog[open]'),null);
+  }
+  await homeFrom('.masthead');
+  find('#next').click();
+  await wait('#cover[data-edition="1"]');
+  find('#contents').click();
+  await homeFrom('#directory[open]');
+  find('#next').click();
+  await wait('#cover[data-edition="1"]');
+  find('#admit').click();
+  await homeFrom('.reader[open]');
+});
+
+test('home on a pending report leaves the spread and keeps the saved draw',async t=>{
+  const {find,wait,w}=await reachDeck(t,'annual');
+  w.fetch=()=>new Promise(()=>{});
+  find('.sp-controls button:last-child').click();
+  (await wait('.sp-finish .constellation-action')).click();
+  (await wait('.reading-night [aria-label="별도서관 홈"]')).click();
+  await wait('body.home #cover[data-edition="0"]');
+  assert.equal(find('.sp-page'),null);
+  assert.deepEqual(savedProfile(w),reader);
+  find('#past').click();
+  assert.match((await wait('.entry')).textContent,/신년 운세/);
+});
+
+test('a returning reader skips input, can edit the saved profile and erase it',async t=>{
+  const app=await open(t,'annual','',withProfile(reader));
+  app.find('#admit').click();
+  await app.wait('.obs-next');
+  assert.equal(app.find('.reader[open]'),null);
+  assert.equal(app.w.press.readerTime(),reader.readerTime);
+  app.find('.obs-top [aria-label="별도서관 홈"]').click();
+  await app.wait('body.home');
+  app.find('#personal').click();
+  assert.equal((await app.wait('#nickname')).value,reader.name);
+  assert.equal(app.find('#birth').value,reader.date);
+  assert.equal(app.find('#birth-time').value,reader.readerTime);
+  app.find('#nickname').value='가상 별명';
+  app.find('#birth-time').value='00:00';
+  app.find('#person').requestSubmit();
+  const updated=savedProfile(app.w);
+  assert.deepEqual(updated,{...reader,name:'가상 별명',readerTime:'00:00'});
+
+  const again=await open(t,'daily','',withProfile(updated));
+  again.find('#personal').click();
+  assert.equal((await again.wait('#birth-time')).value,'00:00');
+  again.w.confirm=()=>true;
+  again.find('#person + .entry').click();
+  assert.equal(again.w.localStorage.length,0);
+  assert.equal(again.w.press.snapshot().birth,'');
+  assert.equal(again.w.press.readerTime(),'');
+  await delay(0);
+  again.find('#admit').click();
+  assert.equal((await again.wait('#reader-who')).value,'');
+});
+
+test('invalid and unavailable storage leave manual entry and reading usable',async t=>{
+  const invalid=await open(t,'daily','',withProfile({...reader,date:'1997-02-30'}));
+  invalid.find('#admit').click();
+  assert.equal((await invalid.wait('#reader-who')).value,'');
+  const blocked=await open(t,'daily','',w=>{
+    Object.defineProperty(w,'localStorage',{get(){throw new Error('disabled')}});
   });
+  blocked.find('#personal').click();
+  assert.match((await blocked.wait('#person p')).textContent,/이 탭에서만/);
+  blocked.find('#nickname').value=reader.name;
+  blocked.find('#birth').value=reader.date;
+  blocked.find('#person').requestSubmit();
+  await delay(0);
+  blocked.find('#admit').click();
+  await blocked.wait('.obs-next');
+});
 
-  const { document } = window;
-  assert.equal(webglAttempts, 1);
-  assert.equal(document.getElementById('sky-3d').hidden, true);
-  const starPoint = ([x, y]) => arcs.some(([cx, cy, radius]) => cx === x && cy === y && radius > 0 && radius < 5);
-  const constellationLines = () => new Set(paths.filter(points => points.length === 2 && points.every(starPoint))
-    .map(points => JSON.stringify(points)));
-  const ringTraces = () => paths.filter(points => points.length > 20);
-  const ringFits = traces => traces.every(trace => trace.every(([x, y]) =>
-    x >= 0 && x <= viewport.width && y >= 0 && y <= viewport.height));
-  const firstRings = ringTraces();
-  const groups = catalogGroupsAt(time);
-  const expectedLines = groups.reduce((total, group) => total + group.segments.length, 0);
-  assert.ok(firstRings.length > 0, 'The instrument is drawn with sampled paths');
-  assert.ok(ringFits(firstRings), 'The initial focused ring is inside the narrow layout');
-  assert.ok(constellationLines().size > 0, 'The first view draws the default constellation');
+test('daily loading shows the orbit, retries the same draw and never revives cleared history',async t=>{
+  const {find,w,wait}=await reachDeck(t,'daily');
+  const original=w.fetch;
+  let finish;
+  w.fetch=()=>new Promise(resolve=>{finish=()=>resolve({ok:false})});
+  find('.dp-card[tabindex="0"]').click();
+  (await wait('.dp-action button')).click();
+  (await wait('.dp-return')).click();
+  await wait('.day-pending .press-orbit');
+  const card=find('.press-orbit .day-face').src;
+  const orientation=find('.day-face').dataset.reversed;
+  assert.equal(find('.daily-prose'),null);
+  assert.equal(find('.day-end'),null);
+  finish();
+  const retry=await wait('.press-wait button');
+  let complete;
+  w.fetch=(...args)=>new Promise(resolve=>{complete=()=>resolve(original(...args))});
+  retry.click();
+  await wait('.day-pending .press-orbit');
+  assert.equal(find('.day-face').src,card);
+  assert.equal(find('.day-face').dataset.reversed,orientation);
+  find('.day-head [aria-label="별도서관 홈"]').click();
+  await wait('body.home');
+  find('#personal').click();
+  w.confirm=()=>true;
+  (await wait('#person + .entry')).click();
+  complete();
+  await delay(20);
+  assert.equal(w.localStorage.length,0);
+});
 
-  paths.length = 0;
-  arcs.length = 0;
-  document.getElementById('reset-sky').click();
-  const overviewRings = ringTraces();
-  assert.ok(overviewRings.length > 0);
-  assert.ok(ringFits(overviewRings), 'The whole overview ring is inside the narrow layout');
-  assert.equal(constellationLines().size, expectedLines, 'Every visible group is drawn in overview');
-
-  paths.length = 0;
-  arcs.length = 0;
-  const next = shownGroupButtons(document.getElementById('live-constellations'))
-    .find(button => button.getAttribute('aria-pressed') === 'false');
-  assert.ok(next);
-  next.click();
-  const nextRings = ringTraces();
-  assert.ok(nextRings.length > 0);
-  assert.ok(ringFits(nextRings), 'The whole focused ring stays inside the narrow layout');
-  assert.notDeepEqual(nextRings, overviewRings, 'The instrument changes orientation with the constellation');
-  assert.ok(constellationLines().size > 0, 'The new constellation is drawn immediately in reduced motion');
-  assert.equal(webglAttempts, 1, 'The fallback does not retry context initialization on every selection');
-
-  const skyView = document.getElementById('sky-view');
-  const turnUp = count => {
-    for (let step = 0; step < count; step++) {
-      paths.length = 0;
-      arcs.length = 0;
-      skyView.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-    }
-    const traces = ringTraces();
-    assert.ok(traces.length > 0 && ringFits(traces), 'The tilted ring stays entirely inside the view');
-    return {
-      direction: document.getElementById('sky-direction').textContent,
-      traces: traces.map(points => points.map(point => point.map(value => Number(value.toFixed(5))))),
-    };
+test('a fast reading waits for the drawn card to land and starts only one reveal',async t=>{
+  const {w,doc,find,wait,calls}=await reachDeck(t,'daily');
+  find('.dp-card[tabindex="0"]').click();
+  (await wait('.dp-action button')).click();
+  const read=await wait('.dp-return');
+  const face=find('.dp-turn img');
+  w.matchMedia=()=>({matches:false});
+  const transitions=[];
+  let land;
+  doc.startViewTransition=update=>{
+    const entry=!!find('[data-reading-entry]');
+    transitions.push(entry?'entry':'reveal');
+    return {finished:Promise.resolve().then(update).then(()=>entry?new Promise(resolve=>{land=resolve}):undefined)};
   };
-  const start = turnUp(1);
-  const opposite = turnUp(15);
-  assert.notEqual(opposite.direction, start.direction, 'A half-turn can point to the opposite sky');
-  assert.notDeepEqual(opposite.traces, start.traces, 'The ring turns with the sky on the vertical axis');
-  assert.deepEqual(turnUp(15), start, 'The camera and rendered ring return after a full vertical turn');
+  read.click();
+  read.click();
+  const loading=await wait('.reading-card img');
+  assert.equal(loading.src,face.src);
+  assert.equal(loading.dataset.reversed,face.dataset.reversed);
+  assert.equal(calls.length,1);
+  assert.deepEqual(transitions,['entry']);
+  land();
+  assert.equal((await wait('.daily-prose .day-face')).src,face.src);
+  assert.deepEqual(transitions,['entry','reveal']);
+  assert.equal(find('[data-reading-entry],[data-reading-reveal]'),null);
+});
 
-  arcs.length = 0;
-  document.getElementById('inspect-sun').click();
-  assert.equal(document.getElementById('inspect-sun').getAttribute('aria-pressed'), 'true');
-  assert.ok(arcs.some(([x, y, radius, start, end]) => Number.isFinite(x) && Number.isFinite(y)
-    && radius >= 6 && start === 0 && end >= Math.PI * 2), 'A visible Sun is rendered as a disc');
+test('daily draw preview preserves the card through both screens without saving or sending',async t=>{
+  const {w,find,wait,calls}=await open(t,'','?view=cards&spread=daily',withProfile(reader));
+  (await wait('.dp-card[tabindex="0"]')).click();
+  (await wait('.dp-action button')).click();
+  const read=await wait('.dp-return');
+  const face=find('.dp-turn img');
+  w.document.startViewTransition=()=>assert.fail('reduced motion must skip the transition');
+  read.click();
+  const loading=await wait('.reading-card img');
+  assert.equal(loading.src,face.src);
+  assert.equal(loading.dataset.reversed,face.dataset.reversed);
+  find('.reading-night button.day-date').click();
+  assert.equal((await wait('.daily-prose .day-face')).src,face.src);
+  assert.equal(w.localStorage.length,1);
+  assert.deepEqual(savedProfile(w),reader);
+  assert.equal(calls.length,0);
+});
+
+test('the loading demo never uses a real profile or requests a reading',async t=>{
+  const {w,wait,calls,find}=await open(t,'','?view=loading',withProfile(reader));
+  await wait('.day-pending .press-orbit');
+  assert.match(find('.day-date').textContent,/미리보기/);
+  assert.equal(find('.press-wait').textContent,'운세를 해석하고 있어요');
+  const face=find('.day-face').src;
+  let starts=0;
+  w.document.startViewTransition=update=>{
+    starts++;
+    return {finished:Promise.resolve().then(update)};
+  };
+  find('.reading-night button.day-date').click();
+  assert.equal((await wait('.daily-prose .day-face')).src,face);
+  assert.equal(starts,0,'reduced motion');
+  find('.day-head>div button').click();
+  const preview=await wait('.reading-night button.day-date');
+  w.matchMedia=()=>({matches:false});
+  preview.click();
+  assert.equal((await wait('.daily-prose .day-face')).src,face);
+  assert.equal(starts,1);
+  assert.equal(find('[data-reading-reveal]'),null);
+  assert.equal(w.press.snapshot().birth,'');
+  assert.equal(w.localStorage.length,1);
+  assert.equal(calls.length,0);
+});
+
+test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster and GPT note',async t=>{
+  const {w,calls,find,wait}=await reachDeck(t,'daily');
+  const center='.dp-card[tabindex="0"]';
+  find(center).dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  await wait('.dp-card[aria-label="78번 카드"][tabindex="0"]');
+  find(center).click();await wait('.dp-action button');
+  find(center).click();await delay(5);
+  assert.equal(find('.dp-action button'),null);
+  find(center).click();(await wait('.dp-action button')).click();
+  const card=await wait('.dp-reveal img');
+  (await wait('.dp-return')).click();
+  assert.equal((await wait('.day-plate .day-face')).src,card.src);
+  const note=await wait('.daily-prose');
+  assert.equal(find('.day-paper').dataset.revealed,'true');
+  assert.equal(note.querySelector('h2').textContent,'새 제목');
+  const meters=[...note.querySelectorAll('[role="meter"]')];
+  assert.equal(meters.length,3);
+  for(const meter of meters){
+    assert.equal(meter.getAttribute('aria-valuenow'),meter.querySelector('text').textContent);
+    assert.equal(meter.getAttribute('aria-label'),meter.nextElementSibling.textContent);
+  }
+  assert.ok(note.querySelector('.day-marker .day-moon'));
+  assert.deepEqual([...note.querySelectorAll('h3')].map(n=>n.textContent),
+    ['직장·학업운','연애·인간관계운','재물운','나의 하늘과 카드','오늘의 조언']);
+  assert.match(note.textContent,/업무 장면.*관계 해설.*재물 해설.*실천 문장.*해석의 근거/s);
+  assert.doesNotMatch(note.textContent,/오늘의 대화|오늘 해 볼 일/);
+  assert.doesNotMatch(note.textContent,/오늘의 화두|별도서관의 한마디/);
+  assert.match(note.textContent,/카드 해설 <br>/);
+  assert.equal(note.querySelector('br'),null);
+  assert.equal(calls.length,1);
+  assert.deepEqual(Object.keys(calls[0][1]).sort(),['cards','chart','spread']);
+  assert.equal(calls[0][1].chart.natal[1],null);
+  assert.ok(calls[0][1].chart.now.every(Number.isInteger));
+  assert.match(note.textContent,/내 카드와 하늘의 연결/);
+  assert.equal(calls[0][1].cards.length,1);
+  assert.ok(card.src.endsWith(calls[0][1].cards[0].id+'.webp'));
+  assert.equal(calls[0][1].cards[0].reversed,card.dataset.reversed==='true');
+  find('.day-head [aria-label="별도서관 홈"]').click();await wait('#postmark');
+  find('#admit').click();
+  assert.equal((await wait('.day-plate .day-face')).src,card.src);
+  assert.equal((await wait('.daily-prose')).textContent,note.textContent);
+  assert.equal(find('.day-paper').dataset.revealed,'false');
+  assert.equal(calls.length,1);
+  assert.equal(w.localStorage.length,2);
+  assert.deepEqual(savedProfile(w),{...reader,readerTime:''});
+  const restored=await open(t,'daily','',restoreTab(w));
+  assert.ok(restored.find('#postmark'));
+  restored.find('#admit').click();
+  assert.equal((await restored.wait('.daily-prose')).textContent,note.textContent);
+  assert.equal(restored.calls.length,0);
+  restored.find('.day-head [aria-label="별도서관 홈"]').click();
+  await restored.wait('body.home');
+  restored.find('#personal').click();
+  restored.w.confirm=()=>true;
+  (await restored.wait('#person + .entry')).click();
+  assert.equal(restored.w.localStorage.length,0);
+  const again=await open(t,'daily','',withProfile(savedProfile(w)));
+  assert.equal(again.find('#postmark'),null);
+  again.find('#admit').click();
+  (await again.wait('.obs-top button:last-child')).click();
+  assert.equal((await again.wait('.reader-unsure input')).checked,true);
+  assert.equal(again.find('#reader-who').value,reader.name);
+});
+for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']]){
+  test(kind+' deals distinct cards and reopens the printed report from history',async t=>{
+    const {w,calls,find,wait,doc}=await reachDeck(t,kind);
+    find('.dp-card[tabindex="0"]').click();
+    (await wait('.sp-slip')).click();
+    await delay(10);
+    assert.equal(find('.sp-slip'),null);
+    find('.sp-controls button:last-child').click();
+    (await wait('.sp-finish .constellation-action')).click();
+    await wait('.rp .press-reflection');
+    assert.deepEqual(savedProfile(w),reader);
+    assert.equal(doc.querySelectorAll('[id^="rp-card-"]').length,count);
+    assert.equal(calls.length,1);
+    const [path,data]=calls[0];
+    assert.equal(path,'./guest/press/reflection');
+    assert.equal(data.spread,spread);
+    assert.ok(data.chart.natal.every(Number.isInteger));
+    assert.equal(!!data.chart.year,kind==='annual');
+    assert.match(find('.chart-note').textContent,/내 카드와 하늘의 연결/);
+    assert.match(find('.chart-pair').textContent,/지금의 조합/);
+    assert.match(find('#rp-card-1 .rp-source').textContent,/하늘 근거/);
+    assert.equal(new Set(data.cards.map(c=>c.id)).size,count);
+    assert.doesNotMatch(JSON.stringify(data),/가상|1997|15:40/);
+    for(const [i,card] of data.cards.entries()){
+      const text=find('#rp-card-'+i).textContent;
+      for(const word of ['제목','본문','실천'])assert.ok(text.includes(word+' '+card.id));
+    }
+    assert.match(find('#rp-letter').textContent,/맺음말 원고/);
+    assert.doesNotMatch(find('.rp-sheet').textContent,/확인할 단서|해 볼 일/);
+    if(kind==='annual'){
+      for(const [i,id] of ['work','love','people','money','rest'].entries()){
+        const field=find('#rp-field-'+id).textContent;
+        for(const word of ['본문','실천'])assert.ok(field.includes(word+' '+id+' '+data.pairs[i].join('/')));
+        assert.ok(field.includes(data.pairs[i].join('월 · ')+'월'));
+      }
+      assert.match(find('.al-detail').textContent,/본문/);
+    }else assert.match(find('#rp-cross').textContent,/교차점 원고/);
+    const image=find('.rp-dock img').src;
+    find('.rp-bar [aria-label="별도서관 홈"]').click();
+    await wait('body.home #cover[data-edition="0"]');
+    assert.equal(find('.sp-page'),null);
+    find('#past').click();
+    (await wait('.entry')).click();
+    assert.equal((await wait('.rp-dock img')).src,image);
+    await wait('.rp .chart-note');
+    assert.equal(calls.length,1);
+    const restored=await open(t,'daily','',restoreTab(w));
+    restored.find('#past').click();
+    (await restored.wait('.entry')).click();
+    assert.equal((await restored.wait('.rp-dock img')).src,image);
+    assert.equal((await restored.wait('.rp .press-reflection')).textContent,find('.press-reflection').textContent);
+    assert.equal(restored.calls.length,0);
+  });
+}
+test('a failed reading shows no canned prose and can be retried with the same cards',async t=>{
+  const {w,find,wait,calls}=await reachDeck(t,'life');
+  const original=w.fetch;
+  let first;
+  w.fetch=async (path,opts)=>{
+    first=opts.body;
+    await delay(40);
+    return {ok:true,json:async()=>({reflection:null})};
+  };
+  find('.sp-controls button:last-child').click();
+  (await wait('.sp-finish .constellation-action')).click();
+  const center=await wait('.press-wait .press-orbit .day-face');
+  const retry=await wait('.press-wait button');
+  assert.equal(find('#rp-card-1 .rp-copy p'),null);
+  assert.equal(find('.press-reflection'),null);
+  w.fetch=original;
+  retry.click();
+  await wait('.press-reflection');
+  assert.equal(JSON.stringify(calls[0][1]),first);
+  assert.equal(center.src,find('.rp-dock img').src);
+  assert.equal(center.dataset.reversed,find('.rp-dock img').dataset.reversed);
+  assert.match(find('#rp-card-1').textContent,/본문/);
+  assert.equal(find('.press-wait'),null);
+});
+test('the letter sends the question with its three positions and only reopens the answer',async t=>{
+  const {w,find,fill,wait,doc,calls}=await open(t,'oracle');
+  assert.match(find('#letterNote').textContent,/질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요/);
+  const prompt='새로운 취미를 시작할까요?';
+  await fill('#question',prompt);
+  find('#questionForm').requestSubmit();
+  await wait('.reader[open]');
+  await fill('#reader-who','가상 독자');
+  await fill('#reader-birth','19970412');
+  await fill('#reader-clock','1540');
+  find('.reader-entry').requestSubmit();
+  const next=await wait('.obs-next');
+  assert.match(next.textContent,/3장/);
+  next.click();
+  const center='.dp-card[tabindex="0"]';
+  await wait('[data-kind="oracle"] [aria-label="78장 타로 덱"]');
+  assert.ok(!find('.sp-finish'));
+  find(center).click();
+  (await wait('[aria-label="지금의 상황 카드 취소"]')).click();
+  await wait('[aria-label="78장 타로 덱"]');
+  for(let i=0;i<3;i++){
+    find(center).click();
+    await wait('.sp-slip[data-slot="'+i+'"]');
+  }
+  const finish='.sp-finish .constellation-action';
+  await wait(finish);
+  find('[aria-label="놓치고 있는 점 카드 취소"]').click();
+  await wait('.sp-controls:not(.sp-finish)');
+  assert.equal(find(finish),null);
+  find('.sp-controls button:first-child').click();
+  await delay(0);
+  find('.sp-controls button:last-child').click();
+  (await wait(finish)).click();
+  const reveal=await wait('.or-reveal[data-playing="false"]');
+  const faces=Array.from(reveal.querySelectorAll('.sp-face'));
+  assert.equal(faces.length,3);
+  assert.equal(calls.length,0);
+  assert.equal(new Set(faces.map(img=>img.src)).size,3);
+  reveal.querySelectorAll('.or-row button')[1].click();
+  await delay(0);
+  assert.match(reveal.querySelector('.or-note').textContent,/놓치고 있는 점/);
+  reveal.querySelector('.constellation-action').click();
+  await wait('.report .reading-credit');
+  assert.equal(w.localStorage.length,2);
+  assert.deepEqual(savedProfile(w),reader);
+  const rows=Array.from(doc.querySelectorAll('.report article'));
+  assert.equal(rows.length,3);
+  assert.equal(calls.length,1);
+  const body=calls[0][1];
+  assert.deepEqual(Object.keys(body).sort(),['cards','chart','question','spread']);
+  assert.equal(body.question,prompt);
+  assert.ok(!JSON.stringify(w.localStorage).includes(prompt));
+  const restored=await open(t,'daily','',restoreTab(w));
+  restored.find('#past').click();
+  (await restored.wait('.entry')).click();
+  assert.equal((await restored.wait('.report .letter-lead')).textContent,find('.letter-lead').textContent);
+  assert.equal(restored.find('blockquote'),null);
+  restored.find('#brand').click();
+  await restored.wait('body.home #cover[data-edition="0"]');
+  assert.equal(restored.find('.report'),null);
+  assert.equal(restored.calls.length,0);
+  assert.equal(body.chart.natal.length,7);
+  assert.ok(body.chart.natal.every(Number.isInteger));
+  assert.doesNotMatch(JSON.stringify(body),/가상|1997-|15:40/);
+  assert.match(find('.chart-note').textContent,/내 카드와 하늘의 연결/);
+  assert.equal(body.spread,'ORACLE');
+  assert.match(find('#letter-copy>.daily-evidence').textContent,/하늘 근거/);
+  assert.equal(new Set(body.cards.map(c=>c.id)).size,3);
+  rows.forEach((row,i)=>{
+    const c=body.cards[i];
+    assert.equal(faces[i].src,row.querySelector('img').src);
+    assert.equal(faces[i].dataset.reversed,String(c.reversed));
+    assert.ok(row.querySelector('img').src.endsWith('/'+c.id+'.webp'));
+    assert.ok(row.textContent.includes(c.reversed?'역방향':'정방향'));
+    assert.ok(row.textContent.includes('본문 '+c.id));
+    assert.ok(row.textContent.includes('실천 '+c.id));
+  });
+  find('#records').click();
+  (await wait('.entry')).click();
+  await wait('.report .reading-credit');
+  assert.equal(find('.report blockquote'),null);
+  assert.ok(!find('.report').textContent.includes(prompt));
+  assert.equal(calls.length,1);
+  find('#returnEdition').click();
+  assert.equal(doc.body.className,'home');
+});
+
+test('oracle deep link previews three cards without a question, history or an API request',async t=>{
+  const {w,find,wait,calls}=await open(t,'','?view=cards&spread=oracle',withProfile(reader));
+  assert.equal(w.press.snapshot().birth,'');
+  (await wait('[data-kind="oracle"] .sp-controls button:last-child')).click();
+  (await wait('.sp-finish .constellation-action')).click();
+  (await wait('.or-reveal .constellation-action')).click();
+  await wait('.report article');
+  assert.match(find('.report').textContent,/미리보기/);
+  assert.deepEqual(savedProfile(w),reader);
+  find('#records').click();
+  assert.equal(find('.entry'),null);
+  assert.equal(calls.length,0);
+});
+
+test('a letter can be picked locally without sending a question or entering birth data',async t=>{
+  const {doc,find,fill,wait,calls}=await open(t,'oracle');
+  doc.body.dataset.gpt='off';
+  const question='새로운 공부를 시작할까요?';
+  await fill('#question',question);
+  find('#questionForm').requestSubmit();
+  await wait('[data-kind="oracle"] .dp-card');
+  find('.sp-mast button:last-child').click();
+  await delay(0);
+  assert.equal(find('#question').value,question);
+  find('#questionForm').requestSubmit();
+  (await wait('.sp-controls button:last-child')).click();
+  (await wait('.sp-finish .constellation-action')).click();
+  (await wait('.or-reveal .constellation-action')).click();
+  await wait('.report article');
+  assert.equal(doc.querySelectorAll('.report article').length,3);
+  assert.equal(find('.report blockquote').textContent,question);
+  assert.equal(calls.length,0);
+});
+
+test('the offline file opens its own cover with embedded art and no model requests',async t=>{
+  const html=await buildPress();
+  const calls=[];
+  const dom=new JSDOM(html,{url:'file:///archive/index.html',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w){
+      w.scrollTo=()=>{};
+      w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+      w.fetch=async path=>{calls.push(path);throw Error('offline')};
+    }});
+  t.after(()=>dom.window.close());
+  const doc=dom.window.document;
+  for(let i=0;i<100&&!doc.querySelector('#admit');i++)await delay(10);
+  assert.ok(doc.querySelector('#admit'));
+  assert.ok(doc.querySelector('#cover img').src.startsWith('data:'));
+  assert.ok(doc.getElementById('press-styles').textContent.includes('url(data:font/woff2;base64,'));
+  assert.deepEqual(calls,[]);
 });

@@ -19,8 +19,9 @@ type ReaderAPI={
   asset:(s:string)=>string;
   openSky:(name:string,date:string,time:string)=>void;
   readerTime:()=>string;
+  profileNotice:()=>string;
 };
-type Props={api:ReaderAPI;edition?:string;design:ReaderDesign;name:string;date:string;today:string;onBack:()=>void};
+type Props={api:ReaderAPI;edition?:string;design:ReaderDesign;name:string;date:string;today:string;onBack:()=>void;onHome:()=>void};
 
 
 // Aries sits at twelve on the printed plate. The calendar index begins at Capricorn.
@@ -36,7 +37,7 @@ function Medallion({index,api}:{index:number|null;api:ReaderAPI}){
   </svg>;
 }
 
-export function ReaderProof({api,edition='오늘의 운세',design,name,date,today,onBack}:Props){
+export function ReaderProof({api,edition='오늘의 운세',design,name,date,today,onBack,onHome}:Props){
   const compare=!!readerDesign()&&!buttonProof();
   const [picker,setPicker]=useState<'birth'|'clock'>();
   const [layout,setLayout]=useState(design);
@@ -124,7 +125,7 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
     onCancel={e=>{e.preventDefault();onBack()}}>
     <div className="reader-layout">
       <div className="reader-top">
-        <button aria-label={edition+' 표지로 돌아가기'} onClick={onBack} className="reader-back">
+        <button aria-label="별도서관 홈" onClick={onHome} className="reader-back">
           <img alt="My Star Archive" src={art('observatory-wide'+(dial?'':'-light')+'.svg')}/>
         </button>
         {compare?<div className="reader-choices" role="group" aria-label="나의 하늘 시안 비교">
@@ -154,7 +155,7 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
               <img src={api.asset('titles/my.svg')} alt=""/>
               <span><img src={api.asset('titles/heavens.svg')} alt=""/><i aria-hidden="true"/></span>
             </h1>:<h1 id="reader-title">나의 하늘<span>.</span></h1>}
-            <div className="reader-intro">{card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
+            <div className="reader-intro">{document.body.dataset.gpt==='enabled'?'출생 정보는 이 기기에 두고, 계산한 천체 위치만 외부로 보내요.':card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
             <div className="reader-lines">
               <label><span>{dial&&<i aria-hidden="true">I</i>}이름</span>
                 <input id="reader-who" aria-describedby="reader-hint" required maxLength={12} placeholder="별명도 좋아요" value={who}
@@ -185,7 +186,7 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
       <div className="reader-base">
         {compare?<button onClick={onBack}><img src={api.asset('arrow.svg')} alt=""/>표지로</button>:
           <i>{edition}　/　Ⅰ　·　탄생 기록</i>}
-        <span>새로고침하거나 탭을 닫으면 입력한 정보는 사라져요.</span>
+        <span>{api.profileNotice()||'운세를 읽으면 이 브라우저에 프로필과 결과가 저장돼요.'}</span>
       </div>
     </div>
     {picker&&<ReaderPicker kind={picker} today={today} value={picker==='birth'?valid:time}

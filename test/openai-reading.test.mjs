@@ -1,0 +1,389 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {randomUUID} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import deck from '../assets/cards.json' with {type:'json'};
+import symbols from '../assets/card-symbols.json' with {type:'json'};
+import {createReflection} from '../openai-reading.mjs';
+import {createAppServer} from '../server.mjs';
+import {dailyLedger} from '../guest-daily-ledger.mjs';
+
+const chart={natal:[100,600,3200,2300,1450,1610,1980],now:[0,1350,880,3470,2030,1800,2340]};
+const connection='할 수 있는 일만 약속해도 괜찮아요.';
+const sample = {passage:'오늘은 가벼운 마음으로 첫발을 내디뎌 보세요.',question:'어떤 일을 시작하고 싶나요?'};
+function manuscript(payload) {
+  const {properties}=payload.text.format.schema;
+  const explanation={[properties.connection.required[0]]:connection};
+  const brief={...sample,connection:explanation,reason:'카드에서 확인한 해석의 근거예요.',action:'저녁에 다시 확인해 보세요.'};
+  if(properties.work)return {...brief,scores:{work:72,relationships:55,money:41},title:'작은 제목',work:'오늘 일과를 준비해요.',relationships:'서로의 마음을 존중해요.',money:'감당할 수 있는 지출인지 살펴보세요.'};
+  if(!properties.details)return sample;
+  const rows=group=>Object.fromEntries([...group.required].reverse().map(key=>[key,{
+    title:'제목 '+key,reading:'해석 '+key,action:'실천 '+key,
+  }]));
+  if(properties.reason){
+    const details=rows(properties.details);
+    for(const row of Object.values(details)){row.reading+=' 내용이에요.';row.action+=' 실천해 보세요.'}
+    return {...brief,details};
+  }
+  const chapters=group=>Object.fromEntries([...group.required].reverse().map(key=>[key,{
+    ...(properties.fields?{score:65}:{}),title:'제목 '+key,reading:'해석 '+key+' 내용이에요.',action:key+'의 실천을 시도해요.',
+  }]));
+  return {...sample,connection:explanation,details:chapters(properties.details), letter:'마지막 인사예요.',
+    ...(properties.fields?{fields:chapters(properties.fields)}:{intersection:'함께 읽어 보세요.'})};
+}
+const reply = (value=sample) => Response.json({status:'completed',output:[{
+  type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(value)}],
+}]});
+function detail(role, index) {
+  const card = {cardId:'MA0'+index, orientation:'UPRIGHT',position:index+1};
+  return {card,role,symbolism:'새로운 시작',evidenceIds:['TAROT:'+card.cardId+':UPRIGHT'],interpretationPolicy:'GENERAL'};
+}
+function report(cards,fortuneType='DAILY') {
+  return {topic:'GENERAL',fortuneType,cards, evidence:cards.map(c=>({id:c.evidenceIds[0],text:c.symbolism,kind:'TAROT'})),
+    readingId:'excluded',natal:{sunSign:'excluded'},celestial:{natal:'excluded'},summary:{text:'excluded'},question:'excluded'};
+}
+test('only verified card data goes to Responses, never private fields or the full reading',async()=>{
+  let call;
+  const reflect=createReflection({key:'test-only',model:'test-model',request:async(url,options)=>{
+    call={url,options}; return reply();
+  }});
+  const input=report([detail('TODAY',0)]);
+  assert.deepEqual(await reflect(input),sample);
+  assert.equal(call.url,'https://api.openai.com/v1/responses');
+  assert.equal(call.options.headers.Authorization,'Bearer test-only');
+  assert.equal(call.options.redirect,'error');
+  const payload=JSON.parse(call.options.body);
+  assert.equal(payload.store,false);
+  assert.equal(payload.text.format.strict,true);
+  assert.equal(payload.model,'test-model');
+  assert.doesNotMatch(call.options.body,/test-only|excluded/);
+  assert.deepEqual(JSON.parse(payload.input),{spread:'DAILY',cards:[
+    {name:'바보',role:'TODAY',orientation:'UPRIGHT',meaning:'새로운 시작'}]});
+  call=null;
+  for(const change of [{topic:'MONEY'},{evidence:[]},{cards:[]},{fortuneType:'OTHER'}]){
+    assert.equal(await reflect({...input,...change}),null);
+  }
+  assert.equal(call,null);
+});
+test('failed, refused, incomplete and invalid responses leave the local reading intact',async()=>{
+  const logs=[];
+  for(const request of [
+    async()=>{ throw new Error('sensitive'); },
+    async()=>new Response('sensitive',{status:401}),
+    async()=>new Response('sensitive',{status:429}),
+    async()=>Response.json({status:'incomplete',output:(await reply().json()).output}),
+    async()=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'refusal'}]}]}),
+    async()=>reply({...sample,passage:'<b>숨김</b>'}),async()=>reply({...sample,question:''}),
+    async()=>new Response('bad-json'),
+  ]){
+    const reflect=createReflection({key:'sensitive',model:'test',request,warn:msg=>logs.push(msg)});
+    assert.equal(await reflect(report([detail('TODAY',0)])),null);
+  }
+  assert.doesNotMatch(JSON.stringify(logs),/sensitive/);
+});
+
+const roles={DAILY:['TODAY'],NEW_YEAR_2027:['YEAR_THEME','OPPORTUNITY','ACTION_DIRECTION'],
+  LIFE_OVERVIEW:['PAST','PRESENT','RECURRING_PATTERN','PERSONAL_STRENGTH','FUTURE_DIRECTION']};
+async function listen(t,server) {
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  return 'http://127.0.0.1:'+server.address().port;
+}
+test('each spread composes once across concurrent confirmations and reopens, without exposing the key',async t=>{
+  const db=dailyLedger(':memory:');
+  t.after(()=>db.close());
+  const draws=new Map();
+  const backend=await listen(t,createServer(async(req,res)=>{
+    let raw='';for await(const chunk of req)raw+=chunk;
+    const body=JSON.parse(raw);
+    const send=data=>res.end(JSON.stringify(data));
+    if(body.fortuneType){
+      const sessionId=randomUUID();
+      draws.set(sessionId,body.fortuneType);
+      return send({sessionId,fortuneType:body.fortuneType,roles:roles[body.fortuneType]});
+    }
+    const mode=draws.get(body.drawSessionId??req.url.split('/').at(-2));
+    const cards=roles[mode].map(detail);
+    if(req.method==='PUT')return send({selections:cards});
+    send({...report(cards,mode),readingId:body.requestId});
+  }));
+  let calls=0;
+  const reflect=createReflection({key:'server-only',model:'test',request:async()=>{calls++;return reply();}});
+  const url=await listen(t,createAppServer(backend,null,{ledger:db,reflect}));
+  for(const path of ['/.local/openai.key','/openai-reading.mjs','/setup-openai.command']){
+    assert.equal((await fetch(url+path)).status,404);
+  }
+  let cookie='';
+  const post=async(path,body)=>{
+    const result=await fetch(url+'/guest/daily/'+path,{method:'POST',headers:{Origin:url,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(result.status,200);
+    if(path==='session')cookie=result.headers.get('set-cookie').split(';')[0];
+    return result.json();
+  };
+  await post('session',{});
+  const profile=randomUUID();
+  for(const [prefix,count] of [['',1],['annual-',3],['life-',5]]){
+    const {draw}=await post(prefix+'open',{profile});
+    const confirm=()=>post(prefix+'confirm',{profile,draw:draw.sessionId,natal:{sunSign:'ARIES'},
+      ...(prefix?{positions:Array.from({length:count},(_,i)=>i+1)}:{position:1})});
+    const [a,b]=await Promise.all([confirm(),confirm()]);
+    assert.deepEqual(a.report.gptReflection,sample);
+    assert.doesNotMatch(JSON.stringify(a),/server-only/);
+    assert.deepEqual(a,b);
+    assert.deepEqual(await post(prefix+'open',{profile}),a);
+  }
+  assert.equal(calls,3);
+});
+
+test('the print editions resolve published meanings in the exact order and deduplicate requests',async t=>{
+  let lookups=0;
+  const backend=await listen(t, createServer((req,res)=>{
+    if(req.url!=='/api/v1/knowledge/release')return res.writeHead(404).end();
+    lookups++;
+    res.end(JSON.stringify({content:{tarot:cards.map(c=>({cardId:c.id,orientation:c.reversed?'REVERSED':'UPRIGHT',summary:'합성 의미 '+c.id,situations:{
+      ROMANCE:{policy:'SPECIFIC',text:'연애 상황 '+c.id},CAREER:{policy:'SPECIFIC',text:'업무 상황 '+c.id},
+      MONEY:{policy:'GENERAL_FALLBACK',text:'사용 금지'},RECONNECTION:{policy:'SPECIFIC',text:'사용 금지'}}}))}}));
+  }));
+  const cards=Array.from({length:13},(_,i)=>({id:'MA'+String(i).padStart(2,'0'),reversed:i%2===1}));
+  const requests=[];
+  const reflect=createReflection({key:'test-only',model:'test',request:async(_,o)=>{
+    const payload=JSON.parse(o.body);
+    requests.push(JSON.parse(payload.input));
+    return reply(manuscript(payload));
+  }});
+  const url=await listen(t,createAppServer(backend,null,{reflect}));
+  const send=(body,origin=url)=>fetch(url+'/guest/press/reflection',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const body={spread:'ALMANAC',cards,chart:{...chart,year:2027}};
+  assert.equal((await send(body,'https://example.invalid')).status,403);
+  for(const invalid of [{...body,birth:'extra'}, {...body,cards:[cards[0],...cards.slice(0,12)]},
+    {...body,cards:cards.slice(0,1)}, {...body,cards:[{...cards[0],question:'extra'},...cards.slice(1)]}]){
+    assert.equal((await send(invalid)).status,400);
+  }
+  for(const pair of [[0,1],[2,2],[12,13],[1,'2'],[3,1],[1,2,3]]){
+    assert.equal((await send({...body,pairs:Array(5).fill(pair)})).status,400);
+  }
+  assert.equal(lookups,0);
+  for(const [spread,count] of [['DAILY',1],['FORTUNA',7],['ALMANAC',13]]){
+    const input={spread,cards:cards.slice(0,count),chart:spread==='ALMANAC'?body.chart:chart};
+    const [a,b]=await Promise.all([send(input),send(input)]);
+    const value=(await a.json()).reflection;
+    assert.deepEqual((await b.json()).reflection,value);
+    assert.deepEqual((await (await send(input)).json()).reflection,value);
+    const sent=requests.at(-1);
+    if(spread==='DAILY'){
+      assert.equal(value.work,'오늘 일과를 준비해요.');
+      assert.equal(value.relationships,'서로의 마음을 존중해요.');
+      assert.equal(value.money,'감당할 수 있는 지출인지 살펴보세요.');
+      assert.ok(!('conversation' in value));
+      assert.equal(value.reason,'카드에서 확인한 해석의 근거예요.');
+      assert.deepEqual(sent.cards[0].symbols,['흰 꽃','작은 보따리','절벽','개']);
+      assert.deepEqual(Object.keys(sent.cards[0]).sort(),['name','orientation','role','symbols']);
+    }
+    else {
+      assert.deepEqual(value.details.map(d=>d.reading),sent.cards.map((c,i)=>
+        '해석 '+[c.role,c.name,input.cards[i].reversed?'역방향':'정방향'].join(' · ')+' 내용이에요.'));
+      assert.equal(value.letter,'마지막 인사예요.');
+      assert.ok(sent.cards.every(c=>c.symbols.length));
+      assert.ok(value.details.every(d=>d.reading&&d.action));
+      assert.doesNotMatch(JSON.stringify(sent),/사용 금지/);
+      if(spread==='ALMANAC')assert.equal(Object.keys(value.fields).length,5);
+      else {
+        assert.deepEqual(sent.intersection,['직업·학업운','건강운']);
+        assert.equal(value.intersection,'함께 읽어 보세요.');
+      }
+    }
+    assert.equal(sent.spread,spread);
+    assert.doesNotMatch(JSON.stringify(sent),/"(scene|example|motif|habit|choice)"\s*:/);
+    assert.equal(value.connection,connection);
+    assert.ok(value.pair.startsWith(sent.cards[0].name+' · 정방향'));
+    for(const body of sent.chart.main.bodies)assert.ok(value.pair.includes(body));
+    assert.match(value.sky[0],/태어난 하늘/);
+    assert.equal(sent.chart.birth.length,7);
+    assert.equal(sent.chart.draw.length,7);
+    assert.ok(sent.chart.aspects.length>0);
+    if(spread==='ALMANAC') {
+      assert.equal(sent.chart.year,2027);
+      assert.equal(sent.cards.filter(c=>c.month?.phase).length,12);
+    }
+    if(spread==='FORTUNA')assert.ok(sent.cards.every(c=>c.focus.sky&&c.focus.birth));
+    assert.deepEqual(sent.cards.map(c=>c.symbols),input.cards.map(c=>symbols[c.id]));
+    assert.doesNotMatch(JSON.stringify(sent),/합성 의미|연애 상황|업무 상황|사용 금지|"(meaning|summary|theme|text|specific|situations|score|guidance)":/);
+    assert.deepEqual(sent.cards.map(c=>c.orientation),input.cards.map(c=>c.reversed?'REVERSED':'UPRIGHT'));
+  }
+  assert.equal(requests.length,3);
+  assert.equal(lookups,3);
+  const unknown=await send({spread:'DAILY',chart,cards:[{id:'MA00',reversed:true}]});
+  assert.equal((await unknown.json()).reflection,null);
+  assert.equal(requests.length,3);
+  for(const pair of [[2,8],[4,10]]){
+    const res=await send({...body,pairs:[pair,[1,5],[3,9],[4,6],[7,12]]});
+    const value=(await res.json()).reflection;
+    assert.equal(value.fields.work.reading,'해석 일·학업운 · '+pair.join('월 · ')+'월 내용이에요.');
+    const field=requests.at(-1).fields[0];
+    assert.equal(field.label,'일·학업운');
+    assert.deepEqual(field.months,pair.map(m=>m+'월'));
+    assert.deepEqual(Object.keys(field).sort(),['label','months']);
+  }
+  assert.equal(requests.length,5);
+  const oracle={spread:'ORACLE',cards:cards.slice(0,3),chart};
+  for(const question of [undefined,'','주식 투자','hello@example.org','가'.repeat(161)]){
+    assert.equal((await send({...oracle,question})).status,400);
+  }
+  for(const invalid of [null,undefined,{...chart,birth:'private'},{...chart,now:[]},{...chart,year:2027},
+    {...chart,now:[...chart.now.slice(1),3600]},{...chart,natal:[null,...chart.natal.slice(1)]}])
+    assert.equal((await send({spread:'DAILY',cards:cards.slice(0,1),chart:invalid})).status,400);
+  for(const question of ['동아리를 옮길까요?','다음 발표를 맡을까요?','동아리를 옮길까요?']){
+    const result=(await (await send({...oracle,question})).json()).reflection;
+    const prompt=requests.at(-1);
+    assert.equal(prompt.concern,question);
+    assert.deepEqual(prompt.cards.map(c=>c.symbols),cards.slice(0,3).map(c=>symbols[c.id]));
+    assert.doesNotMatch(JSON.stringify(prompt),/합성 의미|연애 상황|업무 상황|사용 금지|"(meaning|summary|theme|text|specific|situations|score|guidance)":/);
+    assert.equal(prompt.moon,'차오르는 달');
+    assert.deepEqual(prompt.cards.map(c=>c.role),['지금의 상황','놓치고 있는 점','생각해 볼 선택']);
+    assert.equal(result.details.length,3);
+    assert.ok(result.details[1].title.includes('마법사 · 역방향'));
+    assert.ok(!JSON.stringify(result).includes(question));
+  }
+  assert.equal(requests.length,8);
+  const daily={spread:'DAILY',cards:cards.slice(0,1)};
+  for(const other of [{...chart,natal:[100,null,...chart.natal.slice(2)]},
+    {...chart,natal:[300,...chart.natal.slice(1)]},{...chart,now:[100,...chart.now.slice(1)]}]){
+    const answer=await (await send({...daily,chart:other})).json();
+    assert.ok(answer.reflection.connection);
+  }
+  assert.equal(requests.length,11);
+  assert.equal(requests[8].chart.timeUnknown,true);
+  assert.equal(requests[8].chart.birth.length,6);
+  assert.ok(requests[8].chart.birth.every(s=>!s.startsWith('달')));
+  assert.equal(requests[9].chart.timeUnknown,false);
+  assert.notDeepEqual(requests[9].chart.birth,requests[10].chart.birth);
+  assert.notDeepEqual(requests[9].chart.draw,requests[10].chart.draw);
+});
+
+test('partial, misplaced or unsafe details never get presented as a complete GPT report',async()=>{
+  const roles=['전체 흐름','연애운','재물운','직업·학업운','인간관계운','건강운','별의 조언'];
+  const input={...report(roles.map(detail),'FORTUNA'),press:true,chart};
+  const valid=createReflection({key:'test',model:'test',request:async(_,o)=>reply(manuscript(JSON.parse(o.body)))});
+  assert.equal((await valid(input)).details.length,7);
+  for(const change of [
+    v=>delete v.connection, v=>{const [key]=Object.keys(v.connection);v.connection={[key.replace('바보','은둔자')]:connection}},
+    v=>{const [key]=Object.keys(v.connection);v.connection={[key.split('　/　')[0]]:connection}},
+    v=>v.connection='바보 카드만 살펴봤어요.',
+    v=>delete v.details, v=>delete v.intersection, v=>v.letter='',
+    (v,k)=>delete v.details[k],(v,k)=>v.details[k].action='<br>',
+    (v,k)=>delete v.details[k].reading,(v,k)=>v.details[k].reading='연락이 오면',
+    (v,k)=>v.details[k].action=Object.values(v.details)[1].action,
+    (v,k)=>delete v.details[k].action,
+    (v,k)=>{v.details[k.replace('정방향','역방향')]=v.details[k];delete v.details[k]},
+  ]){
+    const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+      const payload=JSON.parse(o.body);
+      assert.deepEqual(JSON.parse(payload.input).intersection,['재물운','직업·학업운']);
+      const value=manuscript(payload);
+      change(value,Object.keys(value.details)[0]);
+      return reply(value);
+    }});
+    assert.equal(await reflect(input),null);
+  }
+});
+
+test('daily Six of Pentacles uses its meaning and chart without invented props or dialogue',async()=>{
+  const card=detail('TODAY',0);
+  card.card.cardId='PE06';
+  card.evidenceIds=['TAROT:PE06:UPRIGHT'];
+  card.symbolism='도움을 주고받을 때 각자의 여유를 살펴요.';
+  let payload;
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    payload=JSON.parse(o.body);
+    return reply(manuscript(payload));
+  }});
+  const result=await reflect({...report([card]),press:true,chart});
+  assert.ok(result.work&&result.relationships&&result.money);
+  const {daily}=JSON.parse(payload.input).chart;
+  for(const field of ['work','relationships','money']){
+    assert.ok(daily[field].sky&&daily[field].birth);
+    assert.ok(!('score' in daily[field])&&!('guidance' in daily[field]));
+    assert.ok(Number.isInteger(result.scores[field]));
+  }
+  assert.deepEqual(JSON.parse(payload.input).cards[0].symbols,['펜타클 여섯 개','작은 저울','열린 손']);
+  assert.ok(!payload.input.includes(card.symbolism));
+  assert.equal(result.connection,connection);
+  assert.match(result.pair,/펜타클 6 · 정방향 · 태어날 때 .*현재 /);
+  assert.doesNotMatch(payload.input,/무엇을 스스로 정하고 싶은지|무엇을 물어보고 어떻게 전할지/);
+  assert.doesNotMatch(payload.input,/택배|영수증|저녁|여섯 개의 별|주말|메모지/);
+  assert.doesNotMatch(JSON.stringify(payload.text.format),/conversation|check/);
+});
+
+test('a truncated financial reading fails closed even when the model says completed',async()=>{
+  const input={...report([detail('TODAY',0)]),press:true,chart};
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    const value=manuscript(JSON.parse(o.body));
+    return reply({...value,money:'지출이 늘어나면 '});
+  }});
+  assert.equal(await reflect(input),null);
+});
+
+test('a copied paragraph cannot stand in for another month, field or counselling position',async()=>{
+  for (const [spread,roles] of [
+    ['DAILY',['TODAY']],
+    ['ORACLE',['지금의 상황','놓치고 있는 점','생각해 볼 선택']],
+    ['FORTUNA',['전체 흐름','연애운','재물운','직업·학업운','인간관계운','건강운','별의 조언']],
+    ['ALMANAC',['올해의 카드',...Array.from({length:12},(_,i)=>i+1+'월')]],
+  ]) {
+    const annual=spread==='ALMANAC';
+    const input={...report(roles.map((role,i)=>{
+      const cardId=deck[i].id;
+      return {...detail(role,i),card:{cardId,orientation:'UPRIGHT'},evidenceIds:['TAROT:'+cardId+':UPRIGHT']};
+    }),spread),press:true,chart:annual?{...chart,year:2027}:chart,
+      ...(annual?{pairs:[[1,2],[1,2],[3,4],[5,6],[7,8]]}:{}),
+      ...(spread==='ORACLE'?{concern:'동아리를 옮길까요?'}:{})};
+    let copy;
+    const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+      const payload=JSON.parse(o.body);
+      const value=manuscript(payload);
+      if(copy){
+        const repeated=s=>s.replaceAll(' ','').replace(/\.$/,'!');
+        if(spread==='DAILY')value.money=repeated(value.work);
+        else{
+          const [first,next]=Object.values(copy==='fields'?value.fields:value.details).reverse();
+          first.reading=repeated(next.reading);
+        }
+      }
+      return reply(value);
+    }});
+    assert.ok(await reflect(input),spread);
+    copy='details';
+    assert.equal(await reflect(input),null,spread);
+    if(annual){
+      copy='fields';
+      assert.equal(await reflect(input),null);
+    }
+  }
+});
+
+test('all seven life positions preserve each card and direction without invented examples',async()=>{
+  const roles=['전체 흐름','연애운','재물운','직업·학업운','인간관계운','건강운','별의 조언'];
+  const inputs=[];
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    const payload=JSON.parse(o.body);
+    inputs.push(JSON.parse(payload.input));
+    return reply(manuscript(payload));
+  }});
+  for(const orientation of ['UPRIGHT','REVERSED']){
+    for(let start=0;start<deck.length;start++){
+      const rows=roles.map((role,i)=>{
+        const cardId=deck[(start+i)%deck.length].id;
+        return {...detail(role,i),card:{cardId,orientation},evidenceIds:['TAROT:'+cardId+':'+orientation]};
+      });
+      const value=await reflect({...report(rows,'FORTUNA'),press:true,chart});
+      assert.equal(value.details.length,7);
+      const input=inputs.at(-1);
+      assert.ok(input.cards.every(c=>c.orientation===orientation&&c.symbols.length));
+      assert.deepEqual(input.cards.map(c=>c.symbols),rows.map(r=>symbols[r.card.cardId]));
+      assert.doesNotMatch(JSON.stringify(input),/"(scene|example|motif|habit|choice)"\s*:/);
+    }
+  }
+});

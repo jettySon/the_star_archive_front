@@ -1,4 +1,4 @@
-// Only coarse topics can cross the browser boundary. Text classification is advisory.
+// Check the question both before drawing and before submitting it for a GPT reply.
 export const concernTopics={everyday:'일상',relationships:'관계',work:'일·공부',choice:'선택'};
 export function questionPolicy(value){
   const text=value.normalize('NFKC').replace(/\s+/gu,'');

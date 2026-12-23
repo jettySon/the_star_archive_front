@@ -7,11 +7,11 @@ const root=new URL('../src/press/',import.meta.url);
 const read=file=>readFile(new URL(file,root),'utf8');
 async function bundle(file,globalName){
   const result=await build({entryPoints:[fileURLToPath(new URL(file,root))],write:false,
-    bundle:true,format:'iife',globalName,jsx:'automatic',target:'es2022',minify:true,
+    bundle:true,format:'iife',globalName,jsx:'automatic',target:'es2022',charset:'utf8',minify:true,
     define:{'process.env.NODE_ENV':'"production"'}});
   return result.outputFiles[0].text;
 }
-export async function buildPress({offline=true}={}){
+export async function buildPress({offline=true,gpt=false}={}){
   const mime={'.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
   const files=await readdir(new URL('assets/',root),{recursive:true});
   const assets={};
@@ -30,16 +30,21 @@ export async function buildPress({offline=true}={}){
     }
   }
   const [template,sky,app,styles,scripts]=await Promise.all([
-    read('template.html'),bundle('sky.ts','pressSky'),bundle('main.tsx'),
+    read('../../index.html'),bundle('sky.ts','pressSky'),bundle('main.tsx'),
     Promise.all(['interior.css','press.css','cover.css','editions.css'].map(read)),
-    Promise.all(['interior.js','cards.js','readings.js','bridge.js'].map(read))
+    Promise.all(['interior.js','readings.js','bridge.js'].map(read))
   ]);
-  const css=styles.join('\n');
+  const licenses=await Promise.all(['licenses.txt','assets/ArchiveSerif-LICENSE.txt','../../node_modules/three/LICENSE'].map(read));
+  const css='/*\n'+licenses.join('\n')+'\n*/\n'+styles.join('\n');
   const runtime=[sky,'const {lunarState}=pressSky;', 'const assets='+JSON.stringify(assets)+';const asset=name=>assets[name];',
     offline ? 'document.getElementById("press-styles").textContent='+JSON.stringify(css)+String.raw`.replace(/url\(assets\/([^)]+)\)/g,(_,key)=>'url('+asset(key)+')');` : '',
     ...scripts].join('\n');
   if(/<\/script/i.test(runtime+app))throw Error('Unexpected script terminator');
-  return template.replace('/*STYLES*/',()=>offline?'':css.replaceAll('url(assets/','url(./press-assets/')).replace('/*RUNTIME*/',()=>runtime).replace('/*REACT*/',()=>app);
+  return template
+    .replace('data-gpt="off"', !offline && gpt ? 'data-gpt="enabled"' : 'data-gpt="off"')
+    .replace('/*STYLES*/',()=>offline?'':css.replaceAll('url(assets/','url(./press-assets/'))
+    .replace('/*RUNTIME*/',()=>runtime)
+    .replace(/\/\*REACT\*\/[^\n]*/,()=>app);
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dir=new URL('../dist/',import.meta.url);

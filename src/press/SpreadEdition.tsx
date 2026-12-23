@@ -1,5 +1,6 @@
 import {useState,useRef,useLayoutEffect,useEffect,useMemo,type CSSProperties} from 'react';
 import cards from '../../assets/cards.json';
+import {OracleReveal,oracleStyles} from './OracleReveal';
 import {SceneView,ShuffleMark} from './DrawProof';
 import {PlateArrow,BodyIcon} from './ObservatoryMarks';
 import {drawStyles} from './drawStyles';
@@ -7,20 +8,25 @@ import {CalendarPlate,StarPlate,PacketSun,MonthMoon} from './SpreadPlate';
 import {capturePacket,unfold} from './SpreadSequence';
 import {packetPosition} from './spread-motion.mjs';
 import {spreadStyles} from './spreadStyles';
-import {cardNote} from './reversed-notes.mjs';
+
 import {directionLabel,shuffleDeck,shuffleRemaining,dealtDirections} from './draw-deck.mjs';
 import {roles,planets,spreadPosition,complete,place,observation} from './spread-model.mjs';
 
+import {enterReading} from './revealReading';
 import {ReadingReport,goToReading} from './ReadingReport';
-import {reportTheme} from './report.mjs';
+import {readingChart} from './reading-chart.mjs';
+
 
 type Kind=keyof typeof roles;
-export type SpreadRecord={picks:number[];reversed?:boolean[];year:number;at:number;birth?:string;time?:string};
+export type SpreadRecord={picks:number[];reversed?:boolean[];year:number;at:number;example?:boolean;birth?:string;time?:string;reader?:string};
 type Props={
-  kind:Kind; year:number; currentYear:number; birth:string; time:string;
   asset:(path:string)=>string;back:()=>void;home:()=>void;
-  reader?:string; preview?:boolean; saved?:SpreadRecord;save:(record:SpreadRecord)=>void;
-};
+} & ({
+  kind:Kind;year:number;currentYear:number;birth:string;time:string;
+  reader?:string;preview?:boolean;saved?:SpreadRecord;save:(record:SpreadRecord)=>void;
+} | {
+  kind:'oracle'; labels:string[];backLabel:string;readLetter:(picks:number[],directions:boolean[],at:number)=>void;
+});
 const two=(n:number)=>String(n).padStart(2,'0');
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Match the actual picked back, lift it clear of the adjacent cards and land on its print marks.
@@ -40,8 +46,10 @@ function fly(tile:HTMLElement,from:DOMRect,delay:number,fast:boolean){
   ],{duration:fast?485:690,delay,fill:'backwards'});
 }
 
-export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,time,home,back,saved,save,reader,preview}:Props){
-  const annual=kind==='annual',labels=roles[kind],count=labels.length;
+export function SpreadEdition(props:Props){
+  const {asset,kind,home,back}=props;
+  const {year:recommended=0,currentYear=0,birth='',time='',saved,reader,preview}=kind==='oracle'?{}:props;
+  const annual=kind==='annual',oracle=kind==='oracle',labels=oracle?props.labels:roles[kind],count=labels.length;
   const [year,setYear]=useState(saved?.year??recommended);
   const [deck,setDeck]=useState(()=>shuffleDeck(cards.length));
   const [slots,setSlots]=useState<(number|null)[]>(()=>saved?.picks??Array(count).fill(null));
@@ -54,7 +62,7 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
   const sourceCards=useRef<ReturnType<typeof capturePacket>>([]);
   const skip=useRef<HTMLButtonElement>(null);
   const page=useRef<HTMLElement>(null);
-  const startInReport=useRef(preview);
+  const startInReport=useRef(!!saved||preview);
   const hand=useRef<HTMLDivElement>(null);
   const ring=useRef<HTMLDivElement>(null);
   const flights=useRef<{slot:number;from:DOMRect}[]>([]);
@@ -66,15 +74,15 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
   const available=deck.order.filter(id=>!slots.includes(id));
   const filled=count-slots.filter(id=>id===null).length;
   const picked=slots.flatMap((id,i)=>id===null?[]:[i]);
-  const title=annual?'신년 운세':'종합 운세';
+  const title=oracle?'고민 상담':annual?'신년 운세':'종합 운세';
   const plate=(n:number)=>asset('art/'+cards[n].id+'.webp')||'./assets/art/'+cards[n].id+'.webp';
-  const readings=useMemo(()=>arranged?labels.map((_,i)=>observation(kind,i,year,at,
-    saved?.at===at?saved.birth:birth,saved?.at===at?saved.time:time)):[],
-    [arranged,kind,labels,year,at,birth,time,saved]);
+  const profileDate=saved?.at===at?saved.birth??'':birth;
+  const profileTime=saved?.at===at?saved.time??'':time;
+  const chart=useMemo(()=>oracle?undefined:readingChart(profileDate,profileTime,at,annual?year:undefined),
+    [profileDate,profileTime,at,annual,year,oracle]);
+  const readings=useMemo(()=>arranged&&!oracle?labels.map((_,i)=>observation(kind,i,year,at,profileDate,profileTime)):[],
+    [arranged,kind,labels,year,at,profileDate,profileTime,oracle]);
   const central=cards[slots[0]??0];
-  const theme=reportTheme(central.id,reversed[0],annual);
-  const core=cardNote(central.id,reversed[0]);
-
   useEffect(()=>{
     const previous=document.title;
     document.title=title+' · My Star Archive';
@@ -111,7 +119,10 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
     const finish=()=>setPlaying(false);
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     motion.addEventListener('change',finish);
-    const cancel=unfold(ring.current!,sourceCards.current,finish);
+    const cancel=unfold(ring.current!,sourceCards.current,()=>{
+      if(preview||!chart||document.body.dataset.gpt!=='enabled'){finish();return}
+      enterReading(()=>{if(ring.current)finish()});
+    });
     return ()=>{motion.removeEventListener('change',finish);cancel()};
   },[playing]);
   useLayoutEffect(()=>{
@@ -146,18 +157,19 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
     if(!full||!ready||arranged)return;
     if(!reduced()){
       sourceCards.current=capturePacket(packet.current!);
-      setPlaying(true);
+      if(!oracle)setPlaying(true);
     }
     const instant=Date.now();
     setActive(0);setAt(instant);
-    save({picks:slots as number[],reversed,year,at:instant});
+    if(!oracle)startInReport.current=true;
+    if(!oracle)props.save({picks:slots as number[],reversed,year,at:instant});
   }
   function reset(){
     if(page.current)page.current.scrollTop=0;
     setSlots(Array(count).fill(null));setActive(0);setAt(0);setReady(false);
     setDeck(shuffleDeck(cards.length));setSerial(s=>s+1);
   }
-  const intro=annual?['cycle','orbit']:['compose','constellation'];
+  const intro=oracle?['send','letter']:annual?['cycle','orbit']:['compose','constellation'];
   return <main ref={page} className="dp-proof dp-edition sp-page" data-kind={kind} data-open={open} data-full={full} data-expanded={ready} data-playing={playing}
     aria-label={title+' 카드 배열'} style={{
       '--dp-atlas':'url("'+asset('press/draw-atlas.webp')+'")','--dp-grain':'url("'+asset('grain.svg')+'")',
@@ -173,19 +185,23 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
         ring.current?.querySelectorAll('button')[target].focus({preventScroll:true});
       }
     }}>
-    <style>{drawStyles+spreadStyles}</style>
+    <style>{drawStyles+spreadStyles+(oracle?oracleStyles:'')}</style>
     <div className="sp-leaf">
       <div className="sp-mast">
         <button aria-label="별도서관 홈" onClick={home}><img src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/></button>
         <div>{title}{annual&&(arranged?<span>{year}년</span>:<select value={year} aria-label="운세 연도" onChange={e=>setYear(Number(e.target.value))}>
           {[currentYear,currentYear+1].map(y=><option key={y} value={y}>{y}년</option>)}</select>)}</div>
-        <button onClick={back}><PlateArrow/>천문관</button>
+        <button onClick={back}><PlateArrow/>{oracle?props.backLabel:'천문관'}</button>
       </div>
+      {oracle&&arranged?<OracleReveal labels={labels} picks={slots as number[]} reversed={reversed} plate={plate}
+        source={sourceCards.current} read={()=>enterReading(()=>{
+          if(page.current)props.readLetter(slots as number[],reversed,at);
+        })}/>:<>
       {!arranged?<div className="sp-packet" ref={packet} role="group" aria-label="고른 카드" data-empty={!filled}>
         <PacketSun/>
         {picked.map((i,n)=>{
           const {lane,drop,angle}=packetPosition(n,filled);
-          return <button className="sp-slip" key={i} data-slot={i} aria-label={labels[i]+' 선택 취소'}
+          return <button className="sp-slip" key={i} data-slot={i} aria-label={labels[i]+(oracle?' 카드 취소':' 선택 취소')}
             style={{'--lane':lane,'--drop':drop,'--angle':angle+'deg'} as CSSProperties} onClick={()=>choose(i)}>
             <span className="sp-tile"><span className="sp-back"/></span><span className="sp-flare"/>
             <span className="sp-tag">{labels[i]}</span>
@@ -212,19 +228,19 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
         })}
       </div>}
       <div className="sp-heading">
-        <div className="dp-kicker" lang="en">{annual?'THE ALMANAC':'FORTUNA'}</div>
-        <h1 className="dp-title" aria-label={annual?'열두 달의 궤도':'나를 이루는 별들'}>
+        <div className="dp-kicker" lang="en">{oracle?'THE ORACLE':annual?'THE ALMANAC':'FORTUNA'}</div>
+        <h1 className="dp-title" aria-label={oracle?'별에게 띄운 편지':annual?'열두 달의 궤도':'나를 이루는 별들'}>
           <img src={asset('titles/'+intro[0]+'.svg')} alt=""/><span><img src={asset('titles/'+intro[1]+'.svg')} alt=""/><i/></span>
         </h1>
-        {arranged&&<div className="sp-core" aria-hidden={playing}><small>{labels[0]} · {directionLabel(reversed[0])}</small><strong>{central.name_ko}</strong><span>{core.meaning}</span></div>}
+        {arranged&&<div className="sp-core" aria-hidden={playing}><small>{labels[0]} · {directionLabel(reversed[0])}</small><strong>{central.name_ko}</strong></div>}
       </div>
       {!arranged?<div className="sp-progress" role="status">
         <span><b>{two(filled)}</b> / {two(count)}</span>
         <strong>{full?'선택 완료':annual&&next>0?labels[next]+' 카드':labels[next]}</strong>
-        <p>{full?'바꾸고 싶은 카드는 펼치기 전에 눌러 주세요.':!filled?(annual?'한 해를 대표할 첫 카드를 골라 주세요.':'전체 흐름을 보여 줄 첫 카드를 골라 주세요.'):'위에 모은 카드를 누르면 선택이 풀려요.'}</p>
+        <p>{full?'바꾸고 싶은 카드는 펼치기 전에 눌러 주세요.':!filled?(oracle?'질문을 떠올리며 세 장을 골라 주세요.':annual?'한 해를 대표할 첫 카드를 골라 주세요.':'전체 흐름을 보여 줄 첫 카드를 골라 주세요.'):'위에 모은 카드를 누르면 선택이 풀려요.'}</p>
       </div>:open&&<div className="sp-synthesis">
         <small>{annual?'한 해의 흐름':'일곱 장의 흐름'}</small>
-        <strong>{theme.title.join(' ')}</strong><p>{theme.lead.split(/(?<=[.?!]) /)[0]}</p>
+        <strong>{central.name_ko} · {directionLabel(reversed[0])}</strong>
       </div>}
       <div className="sp-hand" ref={hand} inert={full} aria-hidden={full}>
         {!arranged&&<SceneView key={serial} asset={asset} scene="a" tray={{order:available,take}}/>}
@@ -241,12 +257,13 @@ export function SpreadEdition({asset,kind,year:recommended,currentYear,birth,tim
       {ready&&!playing&&<div className="sp-controls sp-finish">
         <button onClick={reset}><ShuffleMark/>{open?'다시 고르기':'처음부터'}</button>
         <button ref={action} className="constellation-action constellation-action--primary" onClick={open?()=>goToReading('rp-start'):turn}>
-          {open?'리포트 읽기':'별자리 펼치기'}<i/><PlateArrow/>
+          {oracle?'세 장 펼치기':open?'리포트 읽기':'별자리 펼치기'}<i/><PlateArrow/>
         </button>
         {open&&<button onClick={()=>window.print()}>인쇄 · PDF</button>}
       </div>}
+      </>}
     </div>
-    {open&&<ReadingReport kind={kind} reader={reader} asset={asset} year={year}
+    {open&&!oracle&&<ReadingReport key={at} home={home} at={at} chart={chart} example={saved?.example&&saved.at===at} preview={preview} kind={kind} reader={saved?.at===at?saved.reader:reader} asset={asset} year={year}
       ordered={slots.map(id=>cards[id!])} reversed={reversed} readings={readings}
       images={slots.map(id=>plate(id!))} onReturn={index=>{
         setActive(index);

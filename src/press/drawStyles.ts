@@ -432,6 +432,8 @@ body.draw-proof{margin:0;background:#0a0e10}
 .dp-reveal .dp-return{position:absolute;bottom:4.7%;left:var(--edge);display:flex;align-items:center;color:var(--gold);
   min-height:44px;gap:.8em;pointer-events:auto;animation:dp-caption-in .6s 1.84s backwards,dp-wait 1.84s}
 @keyframes dp-wait{from,to{visibility:hidden}}
+.dp-reveal .dp-return.constellation-action{left:auto;right:var(--edge);gap:.7em}
+.dp-return.constellation-action svg{rotate:none}
 .dp-return svg{width:3.3em;rotate:180deg}
 .dp-return:hover{color:#fff3d5}
 @container (aspect-ratio < 1.2){

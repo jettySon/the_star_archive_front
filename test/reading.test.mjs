@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { Script } from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { birthInstant, createNatalChart, createDraw, currentSky, localDate, moveDraw, toggleSelection } from '../src/reading.mjs';
 import { dateInZone } from '../src/birth-time-zone.mjs';
@@ -114,67 +114,36 @@ test('one-, three-, and five-card readings enforce the limit and allow deselecti
   }
 });
 
-test('standalone preview embeds its deck, backgrounds and body artwork', async () => {
-  const preview = await buildPreview();
-  for (const name of ['astral-field', 'archive-paper', 'archive-leather', 'study-plate', 'study-plate-mobile',
-    'sapphire-setting', 'reading-night-sky', 'reading-card-frame']) {
-    const background = await readFile(new URL(`../assets/${name}.webp`, import.meta.url));
-    assert.ok(preview.includes(`data:image/webp;base64,${background.toString('base64')}`), name);
-  }
-  for (const name of ['sun', 'moon']) {
-    const image = preview.match(new RegExp(`<img\\b[^>]*\\bid="${name}-art"[^>]*>`))?.[0];
-    assert.match(image ?? '', /\bsrc="data:image\/webp;base64,[A-Za-z0-9+/=]+"/);
-  }
-  for (const name of ['reading-title-ko.woff2', 'reading-title-year.woff2']) {
-    const font = await readFile(new URL(`../assets/${name}`, import.meta.url));
-    assert.ok(preview.includes(`data:font/woff2;base64,${font.toString('base64')}`), name);
-  }
-  assert.match(preview, /SIL OPEN FONT LICENSE Version 1\.1/);
-  assert.doesNotMatch(preview, /\bid="(?:instrument-art|study-props|study-materials|parchment-canvas)"|\/assets\/(?:armillary|first-sky|study-materials|celestial-orbits(?:-mobile)?)\.webp/);
-  assert.doesNotMatch(preview, /url\(['"]?\.\/assets\//);
-  assert.doesNotMatch(preview, /\bsrc="\.\/(?:src|assets)\/|\bhref="\.\/styles/);
-  const embedded = preview.match(/id="deck-data">([\s\S]+?)<\/script>/)[1];
-  assert.deepEqual(JSON.parse(embedded), cards);
-  const script = preview.match(/<script type="module">([\s\S]+?)<\/script>/)[1];
-  assert.doesNotMatch(script, /^\s*import\s+.+\sfrom\s/m);
-  assert.match(script, /WebGLRenderer/);
-  assert.match(script, /function\s+geocentricStars\s*\(/);
-  assert.doesNotMatch(script, /\b(?:explainReading|explainFortune|cardQuestions|zodiacThemes)\b/);
-  const parse = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: script, encoding: 'utf8' });
-  assert.equal(parse.status, 0, parse.stderr);
+test('offline edition embeds all 78 card faces, fonts and the same cover', async () => {
+  const html = await buildPreview();
+  assert.ok(html.includes('id="press-root"'));
+  assert.ok(!html.includes('data-gpt="enabled"'));
+  for (const card of cards) assert.ok(html.includes('"art/'+card.id+'.webp":"data:image/webp;base64,'), card.id);
+  for (const name of ['Regular','Bold']) assert.ok(html.includes('"ArchiveSerif-'+name+'.woff2":"data:font/woff2;base64,'));
+  const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g));
+  assert.equal(scripts.length,2);
+  for (const [,source] of scripts) new Script(source);
 });
 
-test('dev server exposes the astronomy modules and body textures', async () => {
-  const serve = createAppServer().listeners('request')[0];
-  for (const [url, type] of [
-    ['/src/app.mjs', 'text/javascript; charset=utf-8'],
-    ['/src/moon-data.mjs', 'text/javascript; charset=utf-8'],
-    ['/src/ephemeris.mjs', 'text/javascript; charset=utf-8'],
-    ['/src/observatory.mjs', 'text/javascript; charset=utf-8'],
-    ['/assets/astral-field.webp', 'image/webp'],
-    ['/assets/archive-paper.webp', 'image/webp'],
-    ['/assets/archive-leather.webp', 'image/webp'],
-    ['/assets/study-plate.webp', 'image/webp'],
-    ['/assets/study-plate-mobile.webp', 'image/webp'],
-    ['/assets/sapphire-setting.webp', 'image/webp'],
-    ['/assets/sun.webp', 'image/webp'],
-    ['/assets/moon.webp', 'image/webp'],
-    ['/assets/reading-title-ko.woff2', 'font/woff2'],
-    ['/assets/reading-title-year.woff2', 'font/woff2'],
-    ['/assets/reading-font-licenses.txt', 'text/plain; charset=utf-8'],
-  ]) {
-    let status;
-    let contentType;
-    const response = {
-      writeHead(code, headers) { status = code; contentType = headers?.['Content-Type']; return this; },
-      end() {},
-    };
-    await serve({ url, method: 'HEAD' }, response);
-    assert.equal(status, 200, url);
-    assert.equal(contentType, type, url);
+test('all entry points serve the same edition and no old scene assets', async () => {
+  const serve=createAppServer().listeners('request')[0];
+  async function get(url) {
+    const response={writeHead(status){this.status=status;return this},end(body){this.body=body}};
+    await serve({url,method:'GET'},response);
+    return response;
+  }
+  const home=await get('/');
+  assert.equal(home.status,200);
+  assert.match(home.body,/id="press-root"/);
+  assert.doesNotMatch(home.body,/study-plate|OPENAI_API_KEY|api\.openai\.com|data-gpt="enabled"/);
+  for (const url of ['/index.html','/press.html','/the-star-archive.html']) {
+    const alias=await get(url);
+    assert.ok(alias.body===home.body,url);
+  }
+  for (const url of ['/src/app.mjs','/styles.css','/assets/study-plate.webp','/assets/archive-leather.webp']) {
+    assert.equal((await get(url)).status,404);
   }
 });
-
 
 test('JPL Earth-Moon fit places the Sun near the vernal equinox', () => {
   // USNO Earth's Seasons lists the 2024 March equinox at 03:06 UT on March 20.

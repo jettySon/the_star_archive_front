@@ -17,7 +17,7 @@ figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:1
 small{color:#bdb6a9;font:13px/1.5 system-ui}
 @media(max-width:720px){b{font-size:12px}nav{gap:14px}figcaption{display:grid;gap:4px}figure{width:100%}figcaption{padding:0 4vw}main{gap:36px}}
 </style>
-<header><b>MY STAR ARCHIVE</b><nav aria-label="시안 이동"><a href="#A">A</a><a href="#B">B</a><a href="#C">C</a></nav></header>
+<header><b><a href="?" target="_top" aria-label="별도서관 홈">MY STAR ARCHIVE</a></b><nav aria-label="시안 이동"><a href="#A">A</a><a href="#B">B</a><a href="#C">C</a></nav></header>
 <main>
 <figure id="A"><figcaption>A　The Celestial Codex<small>천문대에서 바라본 별과 호수</small></figcaption><a href="./assets/report-cover-a.webp"><img width="1586" height="992" alt="천문대와 호수 사이 붉은 별이 비치는 고서풍 표지 원본 보기" src="./assets/report-cover-a.webp"></a></figure>
 <figure id="B"><figcaption>B　The Night Archive<small>밤하늘에 남은 올해의 카드</small></figcaption><a href="./assets/report-cover-b.webp"><img width="1586" height="992" alt="황금빛 별자리 사이에 올해의 카드가 떠오르는 표지 원본 보기" src="./assets/report-cover-b.webp"></a></figure>
