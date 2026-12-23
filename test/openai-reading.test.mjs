@@ -9,6 +9,7 @@ import {once} from 'node:events';
 import deck from '../assets/cards.json' with {type:'json'};
 import symbols from '../assets/card-symbols.json' with {type:'json'};
 import {createReflection} from '../openai-reading.mjs';
+import {intersectionSlots,roles as editionRoles} from '../src/press/spread-model.mjs';
 import {createAppServer} from '../server.mjs';
 import {dailyLedger} from '../guest-daily-ledger.mjs';
 
@@ -38,7 +39,7 @@ function manuscript(payload) {
     ...(properties.fields?{score:65}:{}),title:'제목 '+key,reading:'해석 '+key+' 내용이에요.',action:key+'의 실천을 시도해요.',
   }]));
   return {...sample,connection:explanation,details:chapters(properties.details), letter:'마지막 인사예요.',
-    ...(properties.fields?{fields:chapters(properties.fields)}:{intersection:'함께 읽어 보세요.'})};
+    ...(properties.fields?{fields:chapters(properties.fields)}:{intersectionPair:'연애운 × 직업·학업운',intersection:'함께 하게 된 일로 뜻밖의 인연을 만날 수 있어요.'})};
 }
 const reply = (value=sample) => Response.json({status:'completed',output:[{
   type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(value)}],
@@ -202,8 +203,9 @@ test('the print editions resolve published meanings in the exact order and dedup
       assert.doesNotMatch(JSON.stringify(sent),/사용 금지/);
       if(spread==='ALMANAC')assert.equal(Object.keys(value.fields).length,5);
       else {
-        assert.deepEqual(sent.intersection,['직업·학업운','건강운']);
-        assert.equal(value.intersection,'함께 읽어 보세요.');
+        assert.ok(!('intersection' in sent));
+        assert.equal(value.intersectionPair,'연애운 × 직업·학업운');
+        assert.match(value.intersection,/뜻밖의 인연/);
       }
     }
     assert.equal(sent.spread,spread);
@@ -276,6 +278,59 @@ test('the print editions resolve published meanings in the exact order and dedup
   assert.notDeepEqual(requests[9].chart.draw,requests[10].chart.draw);
 });
 
+test('each life intersection can be selected from the five domains and restored independently of career direction',async()=>{
+  const input={...report(editionRoles.life.map(detail),'FORTUNA'),press:true,chart};
+  let pair,options;
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    const payload=JSON.parse(o.body);
+    options=payload.text.format.schema.properties.intersectionPair.enum;
+    return reply({...manuscript(payload),intersectionPair:pair});
+  }});
+  for(let i=1;i<=4;i++)for(let j=i+1;j<=5;j++){
+    pair=editionRoles.life[i]+' × '+editionRoles.life[j];
+    const result=await reflect(input);
+    assert.equal(options.length,10);
+    assert.ok(options.includes(pair));
+    assert.equal(result.intersectionPair,pair);
+    for(const reversed of [true,false])assert.deepEqual(intersectionSlots(reversed,result.intersectionPair),[i,j]);
+  }
+  assert.deepEqual(intersectionSlots(false),[2,3]);
+  assert.deepEqual(intersectionSlots(true),[3,5]);
+});
+
+test('annual and life editions forecast events while letters answer outcome and choice questions',async()=>{
+  let payload;
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    payload=JSON.parse(o.body);
+    return reply(manuscript(payload));
+  }});
+  for(const [spread,labels] of [['ALMANAC',editionRoles.annual],['FORTUNA',editionRoles.life],['ORACLE',['지금의 상황','놓치고 있는 점','생각해 볼 선택']]]){
+    const cards=labels.map((role,i)=>{
+      const cardId=deck[i].id;
+      return {...detail(role,i),card:{cardId,orientation:'UPRIGHT'},evidenceIds:['TAROT:'+cardId+':UPRIGHT']};
+    });
+    const input={...report(cards,spread),press:true,chart};
+    if(spread==='ALMANAC')Object.assign(input,{chart:{...chart,year:2027},pairs:[[1,3],[2,6],[4,7],[8,10],[9,12]]});
+    if(spread==='ORACLE')input.concern='다시 연락이 올까요?';
+    assert.ok(await reflect(input),spread);
+    const {instructions}=payload;
+    assert.doesNotMatch(instructions,/짧은 조건으로만|적극적으로 움직이기|~도 괜찮아요/);
+    if(spread==='ORACLE'){
+      assert.match(instructions,/결과를 물으면.*선택을 물으면/);
+      assert.match(instructions,/조언은 마지막 action에만/);
+      assert.match(instructions,/속마음을 지어내거나/);
+      for(const item of Object.values(payload.text.format.schema.properties.details.properties)){
+        assert.match(item.properties.action.description,/신호/);
+      }
+    }else{
+      assert.match(instructions,/첫 문장에 무슨 일이 생길지.*어떻게 전개/);
+      assert.match(instructions,/조언은 action에만/);
+      if(spread==='ALMANAC')assert.match(instructions,/순조롭게 풀릴지.*높은 점수.*낮은 점수/);
+      else assert.match(instructions,/intersectionPair.*카드 방향과 상징/);
+    }
+  }
+});
+
 test('partial, misplaced or unsafe details never get presented as a complete GPT report',async()=>{
   const roles=['전체 흐름','연애운','재물운','직업·학업운','인간관계운','건강운','별의 조언'];
   const input={...report(roles.map(detail),'FORTUNA'),press:true,chart};
@@ -286,6 +341,7 @@ test('partial, misplaced or unsafe details never get presented as a complete GPT
     v=>{const [key]=Object.keys(v.connection);v.connection={[key.split('　/　')[0]]:connection}},
     v=>v.connection='바보 카드만 살펴봤어요.',
     v=>delete v.details, v=>delete v.intersection, v=>v.letter='',
+    v=>delete v.intersectionPair, v=>v.intersectionPair='연애운 × 연애운', v=>v.intersectionPair='전체 흐름 × 별의 조언',
     (v,k)=>delete v.details[k],(v,k)=>v.details[k].action='<br>',
     (v,k)=>delete v.details[k].reading,(v,k)=>v.details[k].reading='연락이 오면',
     (v,k)=>v.details[k].action=Object.values(v.details)[1].action,
@@ -294,7 +350,6 @@ test('partial, misplaced or unsafe details never get presented as a complete GPT
   ]){
     const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
       const payload=JSON.parse(o.body);
-      assert.deepEqual(JSON.parse(payload.input).intersection,['재물운','직업·학업운']);
       const value=manuscript(payload);
       change(value,Object.keys(value.details)[0]);
       return reply(value);

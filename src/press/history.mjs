@@ -1,4 +1,5 @@
 import {birthDate,clockTime} from './reader-input.mjs';
+import {intersectionPairs} from './spread-model.mjs';
 
 const prefix='star-archive.press.reading.v1.';
 const key=r=>prefix+(r.spread?.at??r.at);
@@ -14,7 +15,7 @@ export function validReflection(kind,v){
   if(!Array.isArray(v.details)||v.details.length!==[0,13,7,3][kind]||!v.details.every(section))return false;
   if(kind===3)return true;
   if(!text(v.letter))return false;
-  if(kind===2)return text(v.intersection);
+  if(kind===2)return text(v.intersection)&&(v.intersectionPair===undefined||intersectionPairs.has(v.intersectionPair));
   return v.details.every(d=>score(d.score))&&['work','love','people','money','rest'].every(k=>
     section(v.fields?.[k])&&score(v.fields[k].score));
 }

@@ -10,7 +10,7 @@ export function ReadingAdvice({section}:{section:Section}){
 }
 type Note={passage:string;question:string};
 export type DetailedReading=Note & {
-  connection:string;pair:string;sky:string[];details:Section[];fields?:Record<string,Section>;intersection?:string;letter:string;
+  connection:string;pair:string;sky:string[];details:Section[];fields?:Record<string,Section>;intersectionPair?:string;intersection?:string;letter:string;
 };
 
 export function ReadingStatus({retry,limited}:{retry?:()=>void;limited?:boolean}){

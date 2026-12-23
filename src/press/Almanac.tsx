@@ -77,7 +77,7 @@ export function Almanac({year,rows,readings,go,face,evidence,pairs,generated}:Pr
         <p>올해의 카드와 열두 달의 카드를 다섯 가지 주제로 나누어 읽었어요.</p>
         <small>눈금을 누르면 분야별 해석으로 이어져요.</small>
         <details className="rp-source"><summary>점수 읽는 법</summary>
-          <div><p>월별·분야별 운세를 100점 만점으로 표시해요. 점수가 높을수록 적극적으로 움직이기 좋은 때예요.</p>
+          <div><p>월별·분야별 운세를 100점 만점으로 표시해요. 점수가 높을수록 그달이나 해당 분야의 일이 순조롭게 풀릴 운이에요.</p>
           <p>상징을 읽기 위한 참고값으로, 확률이나 건강 상태를 뜻하지 않아요.</p></div>
         </details>
         <button className="al-jump" onClick={()=>go('rp-orbit')}>열두 달의 궤도 <PlateArrow/></button>

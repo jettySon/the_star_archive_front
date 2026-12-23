@@ -4,7 +4,16 @@ export const roles={
   annual:['올해의 카드',...Array.from({length:12},(_,i)=>(i+1)+'월')],
   life:['전체 흐름','연애운','재물운','직업·학업운','인간관계운','건강운','별의 조언']
 };
-export const intersectionSlots=careerReversed=>careerReversed?[3,5]:[2,3];
+// Only the five domain cards can form a pair. The opening and advice have separate roles.
+/** @type {Map<string, number[]>} */
+export const intersectionPairs=new Map();
+for(let i=1;i<roles.life.length-1;i++){
+  for(let j=i+1;j<roles.life.length-1;j++){
+    intersectionPairs.set(roles.life[i]+' × '+roles.life[j],[i,j]);
+  }
+}
+// Earlier saved reports selected their pair from the career card's orientation.
+export const intersectionSlots=(careerReversed,pair='')=>intersectionPairs.get(pair)??(careerReversed?[3,5]:[2,3]);
 export function place(slots,index,card){
   if(!Number.isInteger(index)||index<0||index>=slots.length)return slots;
   if(card!==null&&(slots[index]!==null||slots.includes(card)||!Number.isInteger(card)||card<0||card>=78))return slots;

@@ -43,7 +43,7 @@ async function open(t,edition='daily',search='',setup=()=>{}){
           reflection.letter='맺음말 원고';
           if(request.pairs)reflection.fields=Object.fromEntries(['work','love','people','money','rest']
             .map((key,i)=>[key,section(key+' '+request.pairs[i].join('/'))]));
-          else reflection.intersection='교차점 원고';
+          else if(request.spread==='FORTUNA')Object.assign(reflection,{intersectionPair:'재물운 × 인간관계운',intersection:'교차점 원고'});
         }
         return {ok:true,json:async()=>({reflection,usage:structuredClone(network)})};
       };
@@ -416,7 +416,13 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
         assert.ok(field.includes(data.pairs[i].join('월 · ')+'월'));
       }
       assert.match(find('.al-detail').textContent,/본문/);
-    }else assert.match(find('#rp-cross').textContent,/교차점 원고/);
+      assert.match(find('.al-scores details').textContent,/순조롭게 풀릴 운/);
+    }else{
+      assert.match(find('#rp-cross').textContent,/재물운 × 인간관계운.*교차점 원고/);
+      assert.deepEqual([...doc.querySelectorAll('.rp-keys button b')].map(b=>b.textContent),['재물운','인간관계운']);
+      assert.deepEqual([...doc.querySelectorAll('#rp-cross img')].map(img=>img.src),
+        [2,4].map(i=>find('#rp-card-'+i+' img').src));
+    }
     const image=find('.rp-dock img').src;
     find('.rp-bar [aria-label="별도서관 홈"]').click();
     await wait('body.home #cover[data-edition="0"]');
@@ -435,6 +441,7 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     repeat.find('#admit').click();
     assert.equal((await repeat.wait('.rp-dock img')).src,image);
     assert.equal(repeat.find('.sp-finish button').textContent,'홈으로');
+    if(kind==='life')assert.equal((await repeat.wait('#rp-cross h4')).textContent,'재물운 × 인간관계운');
     assert.equal(repeat.calls.length,0);
     if(kind==='annual'){
       repeat.find('.rp-home').click();

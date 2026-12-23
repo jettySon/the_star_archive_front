@@ -9,6 +9,7 @@ import {chartLines,validChart} from './src/press/reading-chart.mjs';
 import {shortFormat} from './short-reading.mjs';
 import {spreadInput,detailedInstructions} from './spread-reading.mjs';
 import {annualDomains} from './src/press/almanac.mjs';
+import {intersectionPairs} from './src/press/spread-model.mjs';
 import {pressRoles} from './press-reflection.mjs';
 
 const names = new Map(deck.map(card => [card.id, card.name_ko]));
@@ -56,7 +57,7 @@ const format = {type:'json_schema', name:'card_reflection', strict:true, schema:
 const objectSchema=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const string={type:'string'};
 const section=objectSchema({title:string,reading:string,action:string});
-const sections=keys=>objectSchema(Object.fromEntries(keys.map(key=>[key,section])));
+const sections=(keys,item=section)=>objectSchema(Object.fromEntries(keys.map(key=>[key,item])));
 
 // Bind prose to the card and direction in the schema, independent of JSON property order.
 function detailedFormat(input) {
@@ -64,9 +65,11 @@ function detailedFormat(input) {
   if (input.spread==='DAILY'||input.spread==='ORACLE') return shortFormat(input,positions,sections,objectSchema);
   const fields=input.fields?.map(f=>[f.label,...f.months].join(' · '));
   const scored=objectSchema({...section.properties,score:{type:'integer',minimum:0,maximum:100}});
-  const scoredSections=keys=>objectSchema(Object.fromEntries(keys.map(key=>[key,scored])));
+  const scoredSections=keys=>sections(keys,scored);
   const schema=objectSchema({...format.schema.properties,details:fields?scoredSections(positions):sections(positions),
-    ...(fields?{fields:scoredSections(fields)}:{intersection:string}),letter:string});
+    ...(fields?{fields:scoredSections(fields)}:{
+      intersectionPair:{type:'string',enum:[...intersectionPairs.keys()]},intersection:string
+    }),letter:string});
   return {positions,fields,domains:input.fields,format:{...format,name:'spread_reading',schema}};
 }
 
@@ -124,7 +127,8 @@ function readDetails(value, plan) {
     all.push(...fields);
     result.fields=Object.fromEntries(annualDomains.map(({id},i)=>[id,fields[i]]));
   } else {
-    if (!completeSentence(value.intersection,480)) return null;
+    if (!intersectionPairs.has(value.intersectionPair) || !completeSentence(value.intersection,480)) return null;
+    result.intersectionPair=value.intersectionPair;
     result.intersection=value.intersection;
   }
   if (!distinctSections(all)) return null;

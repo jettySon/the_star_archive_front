@@ -87,9 +87,6 @@ export function ReadingReport({at,chart,example=false,preview:isPreview=false,ki
   const annual=kind==='annual',rows=chapters(kind,ordered,reversed);
   const core=rows[0],theme=reportTheme(core.id,core.reversed,annual);
   const edition=annual?'THE ALMANAC  /  '+year:'FORTUNA  /  VII';
-  const pair=intersectionSlots(rows[3].reversed).map(i=>rows[i]);
-  const [a,b]=pair;
-  const selected=annual?highlights(rows):pair;
   const pairs=annual?annualPairs(rows):undefined;
   const {reading:generated,status,loading}=useReportReading(example||isPreview||!chart?null:{
     chart,
@@ -153,6 +150,8 @@ export function ReadingReport({at,chart,example=false,preview:isPreview=false,ki
     </div>
   </div>;
   const opening=generated.details[0];
+  const selected=annual?highlights(rows):intersectionSlots(rows[3].reversed,generated.intersectionPair).map(i=>rows[i]);
+  const [a,b]=selected;
   return <div className="rp" data-annual={annual} aria-label={annual?'신년운세 리포트':'종합운세 리포트'} role="region">
     <style>{reportStyles}</style>
     <ChapterBar home={home} items={items} asset={asset} onReturn={onReturn} edition={edition}
