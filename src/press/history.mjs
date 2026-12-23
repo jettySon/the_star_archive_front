@@ -42,8 +42,8 @@ function validRecord(r,today){
 export function saveReading(r,update=false){
   const id=key(r);
   if(update&&!localStorage.getItem(id))return;
-  const {name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt}=r;
-  localStorage.setItem(id,JSON.stringify({name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt}));
+  const {name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly}=r;
+  localStorage.setItem(id,JSON.stringify({name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly}));
 }
 function keys(){
   return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k?.startsWith(prefix));
@@ -55,6 +55,7 @@ export function loadHistory(today){
     try{
       const r=JSON.parse(raw);
       if(!validRecord(r,today)||key(r)!==id)continue;
+      if(r.localOnly!==true)delete r.localOnly;
       if(!validReflection(r.kind,r.gpt))delete r.gpt;
       log.push(r);
     }catch{} // One damaged record must not hide the others.

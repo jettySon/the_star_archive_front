@@ -18,8 +18,49 @@ function recommendedYear(){
   const date=day();
   return Number(date.slice(0,4))+(date.slice(5,7)==='12'?1:0);
 }
-function dailyReading(){
-  return state.log.find(r=>!r.kind && r.day===day() && r.name===state.name && r.date===state.date && (r.time||'')===(state.readerTime||''));
+let annualChoice;
+function selectedYear(){
+  const current=Number(day().slice(0,4));
+  return [current,current+1].includes(annualChoice)?annualChoice:recommendedYear();
+}
+// Only the server sees the connection address. The browser keeps results local.
+let ipUsage, usageRevision=0;
+async function refreshUsage(){
+  if(profileMode==='preview'||document.body.dataset.gpt!=='enabled')return;
+  const revision=++usageRevision;
+  try{
+    const response=await fetch('./guest/press/usage',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:'{}',redirect:'error',signal:AbortSignal.timeout?.(5000)});
+    if(!response.ok)return;
+    const {usage}=await response.json();
+    if(usage&&revision===usageRevision){
+      ipUsage=usage;
+      window.dispatchEvent(new Event('press:usage'));
+    }
+  }catch{} // The server still checks the allowance before every reading.
+}
+function usedOnIP(kind=edition,year=selectedYear()){
+  if(!ipUsage||document.body.dataset.gpt!=='enabled')return false;
+  if(kind===0)return ipUsage.day===day()&&ipUsage.daily;
+  if(kind===1)return ipUsage.annual.includes(year);
+  return kind===2&&ipUsage.life;
+}
+function profileReading(kind=edition,year=selectedYear()){
+  const saved=window.press.savedReading(state.log,state,kind,day(),year);
+  if(!saved||!ipUsage||document.body.dataset.gpt!=='enabled')return saved;
+  // A different network can have a fresh allowance. Old reports stay in history.
+  return usedOnIP(kind,year)===!!saved.gpt?saved:undefined;
+}
+function lettersRemaining(){
+  if(document.body.dataset.gpt==='enabled')return ipUsage?.remaining??window.press.letterLimit;
+  const used=state.log.filter(r=>r.kind===3&&r.localOnly&&!r.example).length;
+  return Math.max(0,window.press.letterLimit-used);
+}
+function showUsageLimit(){
+  const title=edition===3?'무료 상담 횟수를 모두 사용했어요':'이 IP에서 이미 본 운세예요';
+  const note=edition===0?'한국 시간으로 자정이 지나면 다시 볼 수 있어요.':'무료 횟수는 같은 IP를 쓰는 모든 기기에서 공유해요.';
+  selectEdition(edition);
+  dialog('<h2>'+title+'</h2><p>'+note+'</p><button class="entry" onclick="box.close();historyList()">이 브라우저의 기록 보기</button>');
 }
 function bookmarkIcon(i){
   if(i===0)return svg(40,40,circ(20,20,14)+solid('M23 6A14 14 0 0 0 23 34A16 16 0 0 1 23 6')+star(26,15,6)+star(18,24,3));
@@ -35,9 +76,11 @@ function bookmarkIcon(i){
     $('links').append(b);
   });
 function startEdition(){
-  if(!state.date)return false;
-  const saved=edition===0&&dailyReading();
-  if(saved){entry=saved;show('result')}
+  syncReadings();
+  const saved=profileReading();
+  if(saved)openRecord(state.log.indexOf(saved));
+  else if(usedOnIP()||(edition===3&&!lettersRemaining()))showUsageLimit();
+  else if(!state.date)return false;
   else show('sky');
   return true;
 }
@@ -71,8 +114,10 @@ function heading(title,caption){
 function readLetter(question,draw,reversed,at){
   if(edition!==3||page!=='sky'||draw.length!==3||new Set(draw).size!==3)return;
   const example=!question;
+  syncReadings();
+  if(!example&&!lettersRemaining()){showUsageLimit();return}
   const r={kind:3,day:day(),at,draw,reversed,phase:lunarState(new Date(at)).index,
-    name:state.name||'방문자',date:state.date,time:state.readerTime||'',example};
+    name:state.name||'방문자',date:state.date,time:state.readerTime||'',example,localOnly:document.body.dataset.gpt!=='enabled'||undefined};
   if(!example)recordReading(r);
   renderReading(r,question);
 }
@@ -105,17 +150,32 @@ function renderReading(r,question=''){
 
 // Share a pending reading with the same tab's history. Never attach the question to a record.
 const pendingReadings=new WeakMap();
+async function sendReading(record,request){
+  syncReadings();
+  if(!state.log.includes(record)||record.gpt||record.example)return;
+  const api=window.press;
+  if(!record.kind&&record.day!==day()){record.limited=true;return}
+  record.limited=false;
+  const response=await fetch('./guest/press/reflection',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(request),redirect:'error',signal:AbortSignal.timeout?.(160000)});
+  if(!response.ok&&response.status!==429)return;
+  const {reflection,code,usage}=await response.json();
+  if(usage){usageRevision++;ipUsage=usage}
+  if(response.status===429){record.limited=code==='FREE_LIMIT';return}
+  if(!api.validReflection(record.kind,reflection))return;
+  record.gpt=reflection;
+  persistReading(record,true);
+}
 function requestReading(record,request){
   if(!pendingReadings.has(record)){
-    const task=fetch('./guest/press/reflection',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(request),redirect:'error',signal:AbortSignal.timeout?.(160000)})
-      .then(async response=>response.ok?(await response.json()).reflection:null)
-      .then(value=>{
-        if(!window.press.validReflection(record.kind,value))return;
-        record.gpt=value;
-        persistReading(record,true);
-      }).catch(()=>{}).finally(()=>pendingReadings.delete(record));
-    pendingReadings.set(record,task);
+    const run=()=>sendReading(record,request);
+    // Reuse any result saved by another tab before starting the request.
+    const task=navigator.locks?navigator.locks.request('star-archive.press.'+(record.kind||0),run):run();
+    pendingReadings.set(record,task.catch(()=>{}).finally(()=>{
+      pendingReadings.delete(record);
+      window.dispatchEvent(new Event('press:usage'));
+    }));
   }
   return pendingReadings.get(record);
 }
@@ -137,6 +197,11 @@ async function writeReading(record,target,request,render,controls){
     target.innerHTML=render(record.gpt);
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       target.animate?.([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:520,easing:'ease-out'});
+    return;
+  }
+  if(record.limited){
+    target.innerHTML='<div class="press-wait" role="status">이 IP의 무료 상담 횟수를 모두 사용했어요.<button type="button">읽은 기록 보기</button></div>';
+    target.querySelector('button').onclick=historyList;
     return;
   }
   target.innerHTML='<div class="press-wait" role="status">답신을 불러오지 못했어요. '+

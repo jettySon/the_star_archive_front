@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {randomUUID} from 'node:crypto';
-import {createServer} from 'node:http';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer,request} from 'node:http';
 import {once} from 'node:events';
 import deck from '../assets/cards.json' with {type:'json'};
 import symbols from '../assets/card-symbols.json' with {type:'json'};
@@ -153,7 +156,8 @@ test('the print editions resolve published meanings in the exact order and dedup
     requests.push(JSON.parse(payload.input));
     return reply(manuscript(payload));
   }});
-  const url=await listen(t,createAppServer(backend,null,{reflect}));
+  let now=new Date('2026-12-20T00:00:00Z');
+  const url=await listen(t,createAppServer(backend,null,{reflect,clock:()=>now}));
   const send=(body,origin=url)=>fetch(url+'/guest/press/reflection',{method:'POST',
     headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const body={spread:'ALMANAC',cards,chart:{...chart,year:2027}};
@@ -215,11 +219,12 @@ test('the print editions resolve published meanings in the exact order and dedup
   }
   assert.equal(requests.length,3);
   assert.equal(lookups,3);
+  now=new Date('2026-12-21T00:00:00Z');
   const unknown=await send({spread:'DAILY',chart,cards:[{id:'MA00',reversed:true}]});
   assert.equal((await unknown.json()).reflection,null);
   assert.equal(requests.length,3);
   for(const pair of [[2,8],[4,10]]){
-    const res=await send({...body,pairs:[pair,[1,5],[3,9],[4,6],[7,12]]});
+    const res=await send({...body,chart:{...chart,year:2027+pair[0]},pairs:[pair,[1,5],[3,9],[4,6],[7,12]]});
     const value=(await res.json()).reflection;
     assert.equal(value.fields.work.reading,'해석 일·학업운 · '+pair.join('월 · ')+'월 내용이에요.');
     const field=requests.at(-1).fields[0];
@@ -251,6 +256,7 @@ test('the print editions resolve published meanings in the exact order and dedup
   const daily={spread:'DAILY',cards:cards.slice(0,1)};
   for(const other of [{...chart,natal:[100,null,...chart.natal.slice(2)]},
     {...chart,natal:[300,...chart.natal.slice(1)]},{...chart,now:[100,...chart.now.slice(1)]}]){
+    now=new Date(now.getTime()+86400000);
     const answer=await (await send({...daily,chart:other})).json();
     assert.ok(answer.reflection.connection);
   }
@@ -386,4 +392,79 @@ test('all seven life positions preserve each card and direction without invented
       assert.doesNotMatch(JSON.stringify(input),/"(scene|example|motif|habit|choice)"\s*:/);
     }
   }
+});
+
+test('press allowances follow the socket IP across profiles, restarts and forged client headers',async t=>{
+  const cards=Array.from({length:13},(_,i)=>({id:'MA'+String(i).padStart(2,'0'),reversed:false}));
+  const reviewedContent={tarot:cards.map(c=>({cardId:c.id,orientation:'UPRIGHT',summary:'가상 카드'}))};
+  let now=new Date('2026-12-20T14:59:59Z'),fail=true;
+  const generate=createReflection({key:'test-only',model:'test',request:async(_,o)=>reply(manuscript(JSON.parse(o.body)))});
+  const reflect=async input=>fail?null:generate(input);
+  const dir=mkdtempSync(join(tmpdir(),'press-usage-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const start=()=>createAppServer(undefined,null,{reflect,reviewedContent,clock:()=>now,usageFile:join(dir,'usage.sqlite')});
+  const server=start();
+  let url=await listen(t,server);
+  const send=(spread,n,year=2027)=>fetch(url+'/guest/press/reflection',{
+    method:'POST',headers:{Origin:url,'Content-Type':'application/json','X-Reading-Profile':randomUUID(),
+      'X-Real-IP':'192.0.2.45','X-Forwarded-For':'192.0.2.87'},
+    body:JSON.stringify({spread,cards:cards.slice(0,n),chart:{...chart,now:[...chart.now.slice(0,6),year],
+      ...(spread==='ALMANAC'?{year}:{})},...(spread==='ORACLE'?{question:'다음 발표를 맡을까요?'}:{})})
+  });
+  const usage=async()=>{const result=await fetch(url+'/guest/press/usage',{method:'POST',
+    headers:{Origin:url,'Content-Type':'application/json'},body:'{}'});
+    return (await result.json()).usage;
+  };
+  assert.deepEqual(await usage(),{day:'2026-12-20',daily:false,life:false,annual:[],remaining:3});
+  assert.equal((await (await send('DAILY',1)).json()).reflection,null);
+  assert.equal((await (await send('ORACLE',3)).json()).reflection,null);
+  fail=false;
+  for(const [spread,n] of [['DAILY',1],['ALMANAC',13],['FORTUNA',7]]){
+    const [first,replay]=await Promise.all([send(spread,n),send(spread,n)]);
+    const answer=(await first.json()).reflection;
+    assert.ok(answer?.passage);
+    assert.deepEqual((await replay.json()).reflection,answer);
+    const next=await send(spread,n,2028);
+    assert.equal(next.status,spread==='ALMANAC'?200:429);
+    if(spread!=='ALMANAC')assert.equal((await next.json()).code,'FREE_LIMIT');
+  }
+  const four=await Promise.all(Array.from({length:4},()=>send('ORACLE',3)));
+  assert.deepEqual(four.map(r=>r.status).sort(),[200,200,200,429]);
+  await new Promise(resolve=>server.close(resolve));
+  url=await listen(t,start());
+  assert.equal((await send('DAILY',1)).status,429);
+  assert.equal((await send('ALMANAC',13)).status,429);
+  now=new Date('2026-12-20T15:00:00Z');
+  assert.equal((await send('DAILY',1,2028)).status,200);
+  assert.equal((await send('FORTUNA',7,2028)).status,429);
+  assert.equal((await send('ORACLE',3)).status,429);
+  assert.deepEqual(await usage(),{day:'2026-12-21',daily:true,life:true,annual:[2027],remaining:0});
+});
+
+test('only an explicitly trusted local proxy supplies the client IP, and equivalent addresses share limits',async t=>{
+  const publicOrigin='https://archive.example';
+  const generate=createReflection({key:'test-only',model:'test',request:async(_,o)=>reply(manuscript(JSON.parse(o.body)))});
+  const reviewedContent={tarot:[{cardId:'MA00',orientation:'UPRIGHT',summary:'가상 카드'}]};
+  const url=await listen(t,createAppServer(undefined,null,{reflect:generate,reviewedContent,publicOrigin,trustProxy:true}));
+  const post=(ip,body={},origin=publicOrigin)=>new Promise((resolve,reject)=>{
+    const req=request(url+'/guest/press/'+(body.spread?'reflection':'usage'),{method:'POST',headers:{
+      Host:'archive.example',Origin:origin,'Content-Type':'application/json',...(ip?{'X-Real-IP':ip}:{})
+    }},res=>{
+      let raw='';
+      res.on('data',b=>raw+=b);
+      res.on('end',()=>resolve({status:res.statusCode,...JSON.parse(raw)}));
+    });
+    req.on('error',reject);
+    req.end(JSON.stringify(body));
+  });
+  const daily={spread:'DAILY',cards:[{id:'MA00',reversed:false}],chart};
+  for(const ip of [null,'unknown','192.0.2.1, 192.0.2.2'])assert.equal((await post(ip)).status,403);
+  assert.equal((await post('192.0.2.1',{},'https://other.example')).status,403);
+  assert.equal((await post('192.0.2.1',daily)).status,200);
+  assert.equal((await post('::ffff:192.0.2.1')).usage.daily,true);
+  assert.equal((await post('192.0.2.2')).usage.daily,false);
+  assert.equal((await post('192.0.2.2',daily)).usage.daily,true);
+  assert.equal((await post('2001:db8::1',daily)).usage.daily,true);
+  assert.equal((await post('2001:0db8:0:0:0:0:0:1')).usage.daily,true);
+  assert.equal((await post('2001:db8::2')).usage.daily,false);
 });

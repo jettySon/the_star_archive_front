@@ -1,6 +1,6 @@
 import {configuredReflection} from '../openai-reading.mjs';
 import {createAppServer} from '../server.mjs';
-import {readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 // A local, checksum-pinned release can supply the same orientation check without a Java server.
@@ -13,7 +13,14 @@ function reviewedContent(){
 }
 
 const reflect = report => configuredReflection()?.(report) ?? null;
-createAppServer(undefined, null, {reflect,reviewedContent:reviewedContent()}).listen(Number(process.env.PORT ?? 4173), '127.0.0.1', function () {
+const storage=new URL('../.local/',import.meta.url);
+mkdirSync(storage,{recursive:true,mode:0o700});
+const publicOrigin=process.env.STAR_PUBLIC_ORIGIN;
+const trustProxy=process.env.STAR_TRUST_PROXY==='1';
+if(trustProxy&&!publicOrigin)throw Error('프록시 사용 시 STAR_PUBLIC_ORIGIN을 설정하세요.');
+createAppServer(undefined, null, {
+  reflect,reviewedContent:reviewedContent(),usageFile:new URL('press-usage.sqlite',storage),publicOrigin,trustProxy
+}).listen(Number(process.env.PORT ?? 4173), '127.0.0.1', function () {
   console.log('The Star Archive · http://127.0.0.1:' + this.address().port);
   if (!configuredReflection()) console.warn('키 등록 전에는 GPT 해석을 받을 수 없습니다. ./setup-openai.command 로 등록하세요.');
 });

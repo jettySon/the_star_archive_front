@@ -21,22 +21,26 @@ function selectEdition(n){
   show('home');
 }
 function snapshot(){
-  const saved=edition===0&&dailyReading(), e=editions[edition], now=lunarState(new Date());
+  const saved=profileReading(), e=editions[edition], now=lunarState(new Date());
+  const year=selectedYear(), current=Number(day().slice(0,4));
+  const annualYears=edition===1?[current,current+1].filter(y=>profileReading(1,y)||usedOnIP(1,y)):[];
+  const remaining=lettersRemaining();
   const personal=edition===2 && state.date;
   return {
-    index:edition, name:state.name, birth:state.date, year:String(recommendedYear()),
+    savedYears:annualYears.filter(y=>profileReading(1,y)),index:edition, name:state.name, birth:state.date, year:String(year),annualYears,remaining,limit:window.press.letterLimit,
     date:day(), shadow:terminator(now), moon:phases[now.index]+' · '+(now.light*100).toFixed(1)+'%',
-    letters:saved?['again','card']:e.letters,
-    title:saved?'오늘이 남긴 한 장.':e.title.join(' ')+'.',
-    deck:saved?state.name+' 님이 뽑은 카드, '+window.press.deck[saved.card].name_ko+'.':
+    letters:!edition&&saved?['again','card']:e.letters,
+    title:!edition&&saved?'오늘이 남긴 한 장.':e.title.join(' ')+'.',
+    deck:!edition&&saved?state.name+' 님이 뽑은 카드, '+window.press.deck[saved.card].name_ko+'.':
       personal?state.name+' 님의 '+zodiac[sign(state.date)]+'자리.':e.deck,
-    caption:edition===3?'편지 봉인하기':saved?'오늘 다시 읽기':e.name+' 열기',
-    postmark:saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
+    caption:edition===3?(remaining?'편지 봉인하기':'읽은 기록 보기'):
+      saved?['오늘 다시 읽기',year+'년 다시 읽기','종합운세 다시 읽기'][edition]:usedOnIP()?'무료 횟수 소진':e.name+' 열기',
+    postmark:!edition&&saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
   };
 }
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
-window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
+window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
   spreadRecord:at=>state.log.find(r=>r.spread?.at===at),
   signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
   readerTime:()=>state.readerTime||'',
@@ -45,14 +49,17 @@ window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter:startEdit
     state.date=date;
     state.readerTime=time;
     pendingProfile=true;
-    show('sky');
+    if(profileReading()||(edition===3&&!lettersRemaining()))saveProfile();
+    startEdition();
   },
   previewDaily(sample){
     entry={...sample,example:true,day:day(),at:Date.now()};
     show('result');
   },
   saveDaily(card,reversed){
-    entry=dailyReading();
+    syncReadings();
+    entry=profileReading(0);
+    if(!entry&&usedOnIP(0)){showUsageLimit();return}
     if(!entry){
       entry={name:state.name,date:state.date,time:state.readerTime||'',card,reversed,day:day(),at:Date.now()};
       recordReading(entry);
@@ -60,9 +67,20 @@ window.press={snapshot,editions,bookmarkIcon,asset,selectEdition,enter:startEdit
     show('result');
   },
   profile:()=>profile('home'),sky:(index=0)=>{selectEdition(index);show('sky')},
+  chooseYear(year){
+    annualChoice=year;
+    refreshCover();
+  },
   saveSpread(record){
-    if(profileMode==="preview"||!state.date||![1,2].includes(edition))return;
+    if(profileMode==="preview")return true;
+    if(!state.date||![1,2].includes(edition))return false;
+    syncReadings();
+    if(edition===1)annualChoice=record.year;
+    const saved=profileReading(edition,record.year);
+    if(saved){openRecord(state.log.indexOf(saved));return false}
+    if(usedOnIP(edition,record.year)){showUsageLimit();return false}
     recordReading({name:state.name,date:state.date,time:state.readerTime,kind:edition,
       day:day(),year:record.year,spread:record});
+    return true;
   },
   sync:()=>selectEdition(editionFromLocation())};

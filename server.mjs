@@ -74,9 +74,13 @@ async function forwardFortuneRequest(request, response, apiOrigin, preview) {
 
 export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null, guestOptions = {}) {
   const guestDaily=createGuestDaily(apiOrigin,{...guestOptions,compose:preview?.compose?.bind(preview),basic:preview?.basic});
-  const pressReflection = createPressReflection(apiOrigin, guestOptions.reflect, guestOptions.reviewedContent);
-  return createServer(async (request, response) => {
-    if (request.url === '/guest/press/reflection') return pressReflection(request,response);
+  const pressReflection = createPressReflection(apiOrigin, guestOptions.reflect, guestOptions.reviewedContent, guestOptions);
+  const server=createServer(async (request, response) => {
+    if (request.url === '/guest/press/reflection'||request.url === '/guest/press/usage'){
+      try{await pressReflection(request,response)}
+      catch{if(!response.headersSent)response.writeHead(503);response.end()}
+      return;
+    }
     if (preview) {
       const host = '127.0.0.1:' + request.socket.localPort;
       if (request.socket.remoteAddress !== '127.0.0.1' || request.headers.host !== host ||
@@ -131,6 +135,8 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
     if (request.method === 'HEAD') response.end();
     else createReadStream(url).on('error', () => response.destroy()).pipe(response);
   });
+  server.once('close',pressReflection.close);
+  return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

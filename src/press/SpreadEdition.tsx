@@ -22,8 +22,8 @@ export type SpreadRecord={picks:number[];reversed?:boolean[];year:number;at:numb
 type Props={
   asset:(path:string)=>string;back:()=>void;home:()=>void;
 } & ({
-  kind:Kind;year:number;currentYear:number;birth:string;time:string;
-  reader?:string;preview?:boolean;saved?:SpreadRecord;save:(record:SpreadRecord)=>void;
+  kind:Kind;year:number;currentYear:number;usedYears:number[];birth:string;time:string;
+  reader?:string;preview?:boolean;saved?:SpreadRecord;save:(record:SpreadRecord)=>boolean;
 } | {
   kind:'oracle'; labels:string[];backLabel:string;readLetter:(picks:number[],directions:boolean[],at:number)=>void;
 });
@@ -48,7 +48,7 @@ function fly(tile:HTMLElement,from:DOMRect,delay:number,fast:boolean){
 
 export function SpreadEdition(props:Props){
   const {asset,kind,home,back}=props;
-  const {year:recommended=0,currentYear=0,birth='',time='',saved,reader,preview}=kind==='oracle'?{}:props;
+  const {year:recommended=0,currentYear=0,usedYears=[],birth='',time='',saved,reader,preview}=kind==='oracle'?{}:props;
   const annual=kind==='annual',oracle=kind==='oracle',labels=oracle?props.labels:roles[kind],count=labels.length;
   const [year,setYear]=useState(saved?.year??recommended);
   const [deck,setDeck]=useState(()=>shuffleDeck(cards.length));
@@ -155,14 +155,14 @@ export function SpreadEdition(props:Props){
   }
   function turn(){
     if(!full||!ready||arranged)return;
+    const instant=Date.now();
+    if(!oracle&&!props.save({picks:slots as number[],reversed,year,at:instant}))return;
     if(!reduced()){
       sourceCards.current=capturePacket(packet.current!);
       if(!oracle)setPlaying(true);
     }
-    const instant=Date.now();
     setActive(0);setAt(instant);
     if(!oracle)startInReport.current=true;
-    if(!oracle)props.save({picks:slots as number[],reversed,year,at:instant});
   }
   function reset(){
     if(page.current)page.current.scrollTop=0;
@@ -190,7 +190,7 @@ export function SpreadEdition(props:Props){
       <div className="sp-mast">
         <button aria-label="별도서관 홈" onClick={home}><img src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/></button>
         <div>{title}{annual&&(arranged?<span>{year}년</span>:<select value={year} aria-label="운세 연도" onChange={e=>setYear(Number(e.target.value))}>
-          {[currentYear,currentYear+1].map(y=><option key={y} value={y}>{y}년</option>)}</select>)}</div>
+          {[currentYear,currentYear+1].map(y=><option key={y} value={y} disabled={usedYears.includes(y)}>{y}년{usedYears.includes(y)?' · 열람함':''}</option>)}</select>)}</div>
         <button onClick={back}><PlateArrow/>{oracle?props.backLabel:'천문관'}</button>
       </div>
       {oracle&&arranged?<OracleReveal labels={labels} picks={slots as number[]} reversed={reversed} plate={plate}
@@ -255,7 +255,8 @@ export function SpreadEdition(props:Props){
         <button ref={skip} onClick={()=>setPlaying(false)}>건너뛰기<PlateArrow/></button>
       </div>}
       {ready&&!playing&&<div className="sp-controls sp-finish">
-        <button onClick={reset}><ShuffleMark/>{open?'다시 고르기':'처음부터'}</button>
+        {open&&!preview?<button onClick={home}>홈으로</button>:
+          <button onClick={reset}><ShuffleMark/>{open?'다시 고르기':'처음부터'}</button>}
         <button ref={action} className="constellation-action constellation-action--primary" onClick={open?()=>goToReading('rp-start'):turn}>
           {oracle?'세 장 펼치기':open?'리포트 읽기':'별자리 펼치기'}<i/><PlateArrow/>
         </button>

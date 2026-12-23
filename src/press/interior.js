@@ -67,6 +67,24 @@ function saveProfile(){
    profileMode='local';
  }catch{profileMode='unavailable'}
 }
+// Preserve object identity for pending promises and any mounted report.
+function syncReadings(){
+ if(profileMode!=='local'||historyFailed)return;
+ try{
+   const id=r=>r.spread?.at??r.at;
+   const existing=new Map(state.log.map(r=>[id(r),r]));
+   state.log=window.press.loadHistory(day()).map(r=>{
+     const live=existing.get(id(r));
+     return live?Object.assign(live,r):r;
+   });
+ }catch{historyFailed=true}
+}
+window.addEventListener('storage',event=>{
+ if(profileMode!=='local'||(event.key&&!event.key.startsWith('star-archive.press.')))return;
+ syncReadings();
+ refreshUsage();
+ window.dispatchEvent(new Event('press:usage'));
+});
 function persistReading(record,update=false){
  if(profileMode==='preview'||!state.log.includes(record))return;
  try{window.press.saveReading(record,update)}catch{historyFailed=true}
@@ -83,6 +101,7 @@ function profile(next=page){
      <label>생년월일<input id="birth" type="date" required min="1900-01-01" max="${day()}"></label>
      <label>태어난 시간 (한국 시간, 모르면 비워 두세요)<input id="birth-time" type="time"></label>
      <p>${profileNotice()||'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문 원문은 저장하지 않아요.'}</p>
+     <p>${document.body.dataset.gpt==='enabled'?'무료 횟수는 접속 IP 기준이에요. 같은 와이파이에서는 한도를 함께 쓸 수 있어요. ':''}오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.</p>
      <button class="register">${profileNotice()?'계속하기':'저장하고 계속하기'} <img src="${asset('arrow.svg')}" alt=""></button>
    </form>`+(state.date||state.log.length?'<button class="entry" onclick="clearData()">프로필과 기록 지우기</button>':''));
  $('nickname').value=state.name;

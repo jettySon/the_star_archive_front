@@ -1,3 +1,8 @@
+import {DatabaseSync} from 'node:sqlite';
+import {createHash,createHmac} from 'node:crypto';
+import {isIP} from 'node:net';
+import {readingScope,letterLimit} from './src/press/allowance.mjs';
+import {validReflection} from './src/press/history.mjs';
 import deck from './assets/cards.json' with {type:'json'};
 import {annualDomains,annualPairs} from './src/press/almanac.mjs';
 import {roles} from './src/press/spread-model.mjs';
@@ -57,18 +62,56 @@ async function assemble(origin, {spread, cards, pairs, chart, question}, reflect
     press:true, chart, moon:chartPhase(chart.now), concern:question});
 }
 
-export function createPressReflection(origin, reflect, content) {
-  const pending = new Map();
-  let day = koreanDay(new Date());
-  return async (req,res) => {
-    const send = (status, reflection=null) => res.writeHead(status,{
+// Collapse IPv4-mapped IPv6 and alternate IPv6 spellings into one address.
+function canonicalIP(raw){
+  if(!isIP(raw)||raw.includes('%'))return;
+  if(isIP(raw)===4)return raw;
+  const address=new URL('http://['+raw+']/').hostname.slice(1,-1);
+  if(!address.startsWith('::ffff:'))return address;
+  return address.slice(7).split(':').flatMap(hex=>{
+    const n=parseInt(hex,16);
+    return [n>>8,n&255];
+  }).join('.');
+}
+
+function clientIP(req,publicOrigin,trustProxy){
+  const peer=canonicalIP(req.socket.remoteAddress);
+  const loopback=peer==='127.0.0.1'||peer==='::1';
+  const {host,origin}=req.headers;
+  if(publicOrigin){
+    if(origin!==publicOrigin||host!==new URL(publicOrigin).host)return;
+    // Only a local reverse proxy explicitly configured to replace X-Real-IP.
+    if(trustProxy)return loopback?canonicalIP(req.headers['x-real-ip']):undefined;
+  }else{
+    if(trustProxy||!loopback||origin!=='http://'+host||
+      !['localhost:'+req.socket.localPort,'127.0.0.1:'+req.socket.localPort].includes(host))return;
+  }
+  return peer;
+}
+
+export function createPressReflection(origin, reflect, content, {
+  usageFile=':memory:',clock=()=>new Date(),publicOrigin,trustProxy=false
+}={}) {
+  const pending = new Map(), active=new Map();
+  let day = koreanDay(clock());
+  const db=reflect?new DatabaseSync(usageFile):null;
+  db?.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE IF NOT EXISTS ip_key(id INTEGER PRIMARY KEY, secret BLOB NOT NULL);
+    INSERT OR IGNORE INTO ip_key VALUES(1,randomblob(32));
+    CREATE TABLE IF NOT EXISTS ip_usage(address TEXT,scope TEXT,used INTEGER,stamp TEXT,
+      PRIMARY KEY(address,scope))`);
+  const secret=db?.prepare('SELECT secret FROM ip_key WHERE id=1').get().secret;
+  const lookup=db?.prepare('SELECT used,stamp FROM ip_usage WHERE address=? AND scope=?');
+  const save=db?.prepare(`INSERT INTO ip_usage VALUES(?,?,1,?)
+    ON CONFLICT(address,scope) DO UPDATE SET used=used+1 WHERE used<?`);
+  const hash=input=>createHash('sha256').update(input).digest('hex');
+  async function handle(req,res){
+    const send = (status, reflection=null, code=undefined, usage=undefined) => res.writeHead(status,{
       'Content-Type':'application/json','Cache-Control':'no-store',
-    }).end(JSON.stringify({reflection}));
+    }).end(JSON.stringify({reflection,code,usage}));
     if (!reflect) return send(404);
-    const host = req.headers.host;
-    if (req.method!=='POST' || req.socket.remoteAddress!=='127.0.0.1' ||
-      !['localhost:'+req.socket.localPort,'127.0.0.1:'+req.socket.localPort].includes(host) ||
-      req.headers.origin!=='http://'+host || req.headers['content-type']!=='application/json') return send(403);
+    const ip=clientIP(req,publicOrigin,trustProxy);
+    if(!ip||req.method!=='POST'||req.headers['content-type']!=='application/json')return send(403);
     let body;
     try {
       let size=0;
@@ -80,20 +123,66 @@ export function createPressReflection(origin, reflect, content) {
       }
       body=JSON.parse(Buffer.concat(chunks).toString());
     } catch {return send(400);}
-    if (!valid(body)) return send(400);
-    // Personal letters never enter the server's shared cache, including in-flight requests.
-    if (body.spread==='ORACLE') return send(200,await assemble(origin,body,reflect,content).catch(()=>null));
-    const today=koreanDay(new Date());
-    if (today!==day) { day=today; pending.clear(); }
-    // Older clients omit the month pairs. Derive them from the card positions.
-    if (body.spread==='ALMANAC') body.pairs ??= annualPairs(body.cards);
-    const key=body.spread+JSON.stringify([body.cards.map(c=>[c.id,c.reversed]),body.pairs,body.chart.natal,body.chart.now,body.chart.year]);
-    if (!pending.has(key)) {
-      if (pending.size>=256) return send(429);
-      const task=assemble(origin,body,reflect,content).catch(()=>null);
-      pending.set(key,task);
-      task.then(result=>{if(!result && pending.get(key)===task)pending.delete(key)});
+    const address=createHmac('sha256',secret).update(ip).digest('hex');
+    const today=koreanDay(clock());
+    if(day!==today){
+      day=today;
+      pending.clear();
+      db.prepare("DELETE FROM ip_usage WHERE scope LIKE 'daily:%' AND scope<?").run('daily:'+today);
     }
-    return send(200,await pending.get(key));
-  };
+    // Never send the address, a persistent identifier or another reader's results.
+    function status(){
+      const year=Number(today.slice(0,4));
+      const used=scope=>lookup.get(address,scope)?.used??0;
+      return {
+        day:today,daily:!!used(readingScope(0,today)),life:!!used('life'),
+        annual:[year,year+1].filter(y=>used(readingScope(1,today,y))),
+        remaining:Math.max(0,letterLimit-used('oracle'))
+      };
+    }
+    if(req.url==='/guest/press/usage'){
+      if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).length)return send(400);
+      return send(200,null,undefined,status());
+    }
+    if (!valid(body)) return send(400);
+    const kind=['DAILY','ALMANAC','FORTUNA','ORACLE'].indexOf(body.spread);
+    const scope=readingScope(kind,today,body.chart.year);
+    const owner=address+'/'+scope;
+    const oracle=kind===3,limit=oracle?letterLimit:1;
+    if(kind===1)body.pairs??=annualPairs(body.cards);
+    // Never cache a question or its answer. Other editions can replay an
+    // identical completed request from the existing in-memory result cache.
+    const key=oracle?null:hash(JSON.stringify([body.spread,body.cards.map(c=>[c.id,c.reversed]),
+      body.pairs,body.chart.natal,body.chart.now,body.chart.year]));
+    const receipt=lookup.get(address,scope);
+    const busy=active.get(owner);
+    if(!oracle&&pending.has(key)&&(receipt?.stamp===key||busy?.key===key)){
+      const result=await pending.get(key);
+      return send(200,result,undefined,status());
+    }
+    if((receipt?.used??0)>=limit)return send(429,null,'FREE_LIMIT',status());
+    if((receipt?.used??0)+(busy?.count??0)>=limit)return send(429,null,'BUSY',status());
+    if(!oracle&&!pending.has(key)&&pending.size>=256)return send(429,null,'BUSY');
+    const reservation=busy??{key,count:0};
+    reservation.count++;
+    active.set(owner,reservation);
+    try{
+      const task=pending.get(key)??assemble(origin,body,reflect,content)
+        .then(value=>validReflection(kind,value)?value:null).catch(()=>null);
+      if(!oracle)pending.set(key,task);
+      const result=await task;
+      if(!result){
+        if(pending.get(key)===task)pending.delete(key);
+        return send(200);
+      }
+      // A disconnected letter cannot be replayed because its text is never cached.
+      if(oracle&&res.destroyed)return;
+      if(!save.run(address,scope,key,limit).changes)return send(429,null,'FREE_LIMIT',status());
+      return send(200,result,undefined,status());
+    }finally{
+      if(!--reservation.count)active.delete(owner);
+    }
+  }
+  handle.close=()=>db?.close();
+  return handle;
 }

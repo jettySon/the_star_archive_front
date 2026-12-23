@@ -709,3 +709,10 @@ body.sky>header{display:none}
 :is(.rp,.daily-prose,.report) .chart-note details p{font:inherit;color:#614630}
 
 :is(.rp,.daily-prose,.report) .chart-pair{margin:.5em 0 .8em;font:500 14px/1.7 var(--ko);color:#704830;letter-spacing:-.02em}
+
+/* Keep the scope and remaining letters next to the corresponding action. */
+.annual-choice{font:600 clamp(13px,1.05vw,18px) var(--ko);color:inherit;background:transparent;border:0;cursor:pointer;min-height:38px}
+.letter-count{color:#822f1a;font:700 clamp(13px,1vw,17px)/1.4 var(--ko);margin-top:.65em}
+.letter-limit{padding:clamp(22px,6svh,70px) 0;line-height:1.8;text-align:center;color:#462d1c}
+.letter-limit strong{font-size:clamp(17px,1.6vw,27px)}
+.letter-limit p{font:400 clamp(14px,1.1vw,19px)/1.7 var(--ko);margin:.8em auto 0;text-wrap:balance}

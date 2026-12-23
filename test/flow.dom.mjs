@@ -5,6 +5,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {buildPress} from '../scripts/build-press.mjs';
 
 const {JSDOM}=createRequire(import.meta.url)(process.env.JSDOM_MODULE??'jsdom');
+const networks=new WeakMap();
 const page=await buildPress({offline:false,gpt:true});
 
 async function open(t,edition='daily',search='',setup=()=>{}){
@@ -12,6 +13,9 @@ async function open(t,edition='daily',search='',setup=()=>{}){
   const dom=new JSDOM(page,{url:'http://127.0.0.1:4173/'+search+'#'+edition,runScripts:'dangerously',pretendToBeVisual:true,
     beforeParse(w){
       setup(w);
+      const network=networks.get(w)??{day:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),
+        daily:false,life:false,annual:[],remaining:3};
+      networks.set(w,network);
       w.addEventListener('error',e=>errors.push(e.message));
       w.scrollTo=w.HTMLElement.prototype.scrollIntoView=w.HTMLElement.prototype.scrollTo=()=>{};
       w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
@@ -24,7 +28,13 @@ async function open(t,edition='daily',search='',setup=()=>{}){
       },{get:(obj,key)=>obj[key]??(()=>{})});
       w.fetch=async (path,opts)=>{
         const request=JSON.parse(opts.body);
+        if(path==='./guest/press/usage')return {ok:true,json:async()=>({usage:structuredClone(network)})};
         calls.push([path,request]);
+        assert.deepEqual(Object.keys(opts.headers),['Content-Type']);
+        if(request.spread==='DAILY')network.daily=true;
+        if(request.spread==='ALMANAC')network.annual.push(request.chart.year);
+        if(request.spread==='FORTUNA')network.life=true;
+        if(request.spread==='ORACLE')network.remaining--;
         const reflection={scores:{work:60,relationships:85,money:48},pair:'태어날 때와 지금의 조합',connection:'내 카드와 하늘의 연결',sky:['계산한 하늘'],passage:'카드 해설 <br>',question:'어떤 일이 떠오르나요?',title:'새 제목',work:'업무 장면',
           relationships:'관계 해설',money:'재물 해설',action:'실천 문장',reason:'해석의 근거'};
         const section=key=>({score:70,basis:'하늘 근거 '+key,title:'제목 '+key,reading:'본문 '+key,action:'실천 '+key});
@@ -35,7 +45,7 @@ async function open(t,edition='daily',search='',setup=()=>{}){
             .map((key,i)=>[key,section(key+' '+request.pairs[i].join('/'))]));
           else reflection.intersection='교차점 원고';
         }
-        return {ok:true,json:async()=>({reflection})};
+        return {ok:true,json:async()=>({reflection,usage:structuredClone(network)})};
       };
     }});
   const w=dom.window,doc=w.document;
@@ -79,6 +89,7 @@ const profileKey='star-archive.press.profile.v1';
 const reader={name:'가상 독자',date:'1997-04-12',readerTime:'15:40'};
 const savedProfile=w=>JSON.parse(w.localStorage.getItem(profileKey));
 const restoreTab=w=>next=>{
+  networks.set(next,networks.get(w));
   for(const [key,value] of Object.entries(w.localStorage))next.localStorage.setItem(key,value);
 };
 const withProfile=profile=>w=>w.localStorage.setItem(profileKey,JSON.stringify(profile));
@@ -322,6 +333,12 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   restored.w.confirm=()=>true;
   (await restored.wait('#person + .entry')).click();
   assert.equal(restored.w.localStorage.length,0);
+  const sameIP=await open(t,'daily','',next=>networks.set(next,networks.get(w)));
+  assert.match(sameIP.find('#admit').textContent,/횟수 소진/);
+  sameIP.find('#admit').click();
+  assert.match((await sameIP.wait('#modal h2')).textContent,/IP/);
+  assert.equal(sameIP.find('.reader[open]'),null);
+  assert.equal(sameIP.calls.length,0);
   const again=await open(t,'daily','',withProfile(savedProfile(w)));
   assert.equal(again.find('#postmark'),null);
   again.find('#admit').click();
@@ -375,6 +392,26 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     assert.equal((await wait('.rp-dock img')).src,image);
     await wait('.rp .chart-note');
     assert.equal(calls.length,1);
+    const repeat=await open(t,kind,'',restoreTab(w));
+    assert.match(repeat.find('#admit').textContent,/다시 읽기/);
+    repeat.find('#admit').click();
+    assert.equal((await repeat.wait('.rp-dock img')).src,image);
+    assert.equal(repeat.find('.sp-finish button').textContent,'홈으로');
+    assert.equal(repeat.calls.length,0);
+    if(kind==='annual'){
+      repeat.find('.rp-home').click();
+      await repeat.wait('body.home');
+      repeat.find('#next').click();
+      const select=await repeat.wait('.annual-choice');
+      select.value=[...select.options].find(o=>!o.selected).value;
+      select.dispatchEvent(new repeat.w.Event('change',{bubbles:true}));
+      await delay(10);
+      assert.doesNotMatch(repeat.find('#admit').textContent,/다시 읽기/);
+      repeat.find('#admit').click();
+      (await repeat.wait('.obs-next')).click();
+      assert.equal((await repeat.wait('.sp-mast select')).value,select.value);
+      assert.equal(repeat.doc.querySelectorAll('.sp-mast option:disabled').length,1);
+    }
     const restored=await open(t,'daily','',restoreTab(w));
     restored.find('#past').click();
     (await restored.wait('.entry')).click();
@@ -494,6 +531,51 @@ test('the letter sends the question with its three positions and only reopens th
   assert.equal(doc.body.className,'home');
 });
 
+test('three successful letters per IP survive a refresh, failure and profile switching',async t=>{
+  const {find,wait,fill,w,calls}=await open(t,'oracle','',withProfile(reader));
+  const original=w.fetch;
+  for(let i=0;i<4;i++){
+    assert.equal(w.press.snapshot().remaining,Math.min(3,4-i));
+    await fill('#question','새로운 취미를 시작할까요?');
+    find('#questionForm').requestSubmit();
+    (await wait('.obs-next')).click();
+    (await wait('.sp-controls button:last-child')).click();
+    (await wait('.sp-finish .constellation-action')).click();
+    if(!i)w.fetch=async()=>({ok:false});
+    (await wait('.or-reveal .constellation-action')).click();
+    await wait(i?'.report .reading-credit':'#letter-copy .press-wait button');
+    w.fetch=original;
+    find('#returnEdition').click();
+    await delay(10);
+  }
+  assert.equal(calls.length,3);
+  const again=await open(t,'oracle','',restoreTab(w));
+  assert.match(again.find('.letter-limit').textContent,/3회/);
+  assert.equal(again.find('#question'),null);
+  again.find('#admit').click();
+  await again.wait('.entry');
+  assert.equal(again.find('.obs-next'),null);
+  again.find('.entry').click();
+  await again.wait('.report .reading-credit');
+  assert.equal(again.calls.length,0);
+  again.find('#returnEdition').click();
+  await delay(10);
+  for(const [name,remaining] of [['다른 독자',0],[reader.name,0]]){
+    again.find('#personal').click();
+    (await again.wait('#nickname')).value=name;
+    again.find('#person').requestSubmit();
+    await delay(10);
+    assert.equal(again.w.press.snapshot().remaining,remaining);
+  }
+  const empty=await open(t,'oracle','',next=>networks.set(next,networks.get(w)));
+  assert.match(empty.find('.letter-limit').textContent,/IP/);
+  assert.equal(empty.find('#question'),null);
+  networks.get(empty.w).remaining=3;
+  empty.w.dispatchEvent(new empty.w.Event('focus'));
+  await empty.wait('#question');
+  assert.equal(empty.w.press.snapshot().remaining,3);
+});
+
 test('oracle deep link previews three cards without a question, history or an API request',async t=>{
   const {w,find,wait,calls}=await open(t,'','?view=cards&spread=oracle',withProfile(reader));
   assert.equal(w.press.snapshot().birth,'');
@@ -526,6 +608,9 @@ test('a letter can be picked locally without sending a question or entering birt
   assert.equal(doc.querySelectorAll('.report article').length,3);
   assert.equal(find('.report blockquote').textContent,question);
   assert.equal(calls.length,0);
+  find('#returnEdition').click();
+  await delay(10);
+  assert.match(find('.letter-count').textContent,/2회 남음/);
 });
 
 test('the offline file opens its own cover with embedded art and no model requests',async t=>{

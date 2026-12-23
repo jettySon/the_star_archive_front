@@ -13,9 +13,10 @@ export type DetailedReading=Note & {
   connection:string;pair:string;sky:string[];details:Section[];fields?:Record<string,Section>;intersection?:string;letter:string;
 };
 
-export function ReadingStatus({retry}:{retry?:()=>void}){
+export function ReadingStatus({retry,limited}:{retry?:()=>void;limited?:boolean}){
   return <div className="press-wait" role="status" aria-live="polite">
-    {retry?<><strong>해석을 불러오지 못했어요</strong><span>뽑은 카드는 그대로예요.</span>
+    {limited?<><strong>이 운세의 무료 횟수를 모두 사용했어요.</strong>
+      <button type="button" onClick={window.press.historyList}>읽은 기록 보기</button></>:retry?<><strong>해석을 불러오지 못했어요</strong><span>뽑은 카드는 그대로예요.</span>
         <button type="button" onClick={retry}>다시 시도</button></>:
       <><strong>카드와 천체 위치만 표시해요</strong><span>지금은 운세 해석 시스템에 연결되어 있지 않아요.</span></>}
   </div>;
@@ -40,7 +41,7 @@ export function useReportReading(request:Props|null,at:number){
   },[payload,attempt,record]);
   const reading=record?.gpt;
   const loading=enabled&&!reading&&finished!==attempt;
-  const status=reading||loading?null:<ReadingStatus retry={enabled?()=>setAttempt(n=>n+1):undefined}/>;
+  const status=reading||loading?null:<ReadingStatus limited={record?.limited} retry={enabled?()=>setAttempt(n=>n+1):undefined}/>;
   return {reading,status,loading};
 }
 

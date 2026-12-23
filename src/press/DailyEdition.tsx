@@ -19,7 +19,7 @@ type Copy={
   connection:string;pair?:string;sky?:string[];action:string;reason:string;question:string;
 };
 type RecordData={
-  card:number;reversed:boolean;at:number;day:string;name:string;example?:boolean;gpt?:Copy;
+  card:number;reversed:boolean;at:number;day:string;name:string;example?:boolean;gpt?:Copy;limited?:boolean;
 };
 export type DailyProps={
   record:RecordData;previewLoading?:boolean;chart:Chart;shadow:string;art:string;load?:()=>Promise<void>;
@@ -139,7 +139,7 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
       <section className="day-hero">
         <CardPlate art={art} record={record} longitude={chart.now[1]!/10} shadow={shadow}/>
         <div className="day-lead">
-          {!copy&&!previewLoading?<ReadingStatus retry={load?()=>setStatus('loading'):undefined}/>:<>
+          {!copy&&!previewLoading?<ReadingStatus limited={record.limited} retry={load?()=>setStatus('loading'):undefined}/>:<>
           <div className="day-label"><b>{record.example&&<em>예시</em>}{record.name} 님의 오늘</b>
             <i/><span>{card.name_ko+' · '+directionLabel(record.reversed)}</span></div>
           {copy?<><h2 data-long={title.length>19}>{title.slice(0,lastWordAt)}<span>{title.slice(lastWordAt)}{!/[.?!。！？]$/.test(title)&&<i aria-hidden="true"/>}</span></h2>
