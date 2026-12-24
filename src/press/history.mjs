@@ -13,7 +13,7 @@ export function validReflection(kind,v){
   if((!kind||kind===3)&&(!text(v.action)||!text(v.reason)))return false;
   if(!kind)return text(v.title)&&['work','relationships','money'].every(k=>text(v[k])&&score(v.scores?.[k]));
   if(!Array.isArray(v.details)||v.details.length!==[0,13,7,3][kind]||!v.details.every(section))return false;
-  if(kind===3)return true;
+  if(kind===3)return (v.outlook===undefined||text(v.outlook))&&(v.advice===undefined||text(v.advice));
   if(!text(v.letter))return false;
   if(kind===2)return text(v.intersection)&&(v.intersectionPair===undefined||intersectionPairs.has(v.intersectionPair));
   return v.details.every(d=>score(d.score))&&['work','love','people','money','rest'].every(k=>

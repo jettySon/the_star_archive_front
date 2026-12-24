@@ -400,9 +400,11 @@ function letterText(r,question,gpt){
   const hand=`<div class="letter-spread" role="group" aria-label="선택한 세 장의 카드">${cards}</div>`;
   const heading=letterHeading(r,question);
   if(!gpt)return heading+hand;
+  // Older letters sometimes repeated the closing line under the last card.
+  const sameLine=s=>s.replace(/[\s\p{P}]/gu,'');
   const chapters=gpt.details.map((d,i)=>`<section class="letter-chapter" id="letter-part-${i}" tabindex="-1">
     <div class="letter-role"><i>${['I','II','III'][i]}</i>${editions[3].roles[i]} · ${esc(window.press.deck[r.draw[i]].name_ko)}</div>
-    <h3>${esc(d.title)}</h3><p>${esc(d.reading)}</p><p class="letter-sign">${esc(d.action)}</p>
+    <h3>${esc(d.title)}</h3><p>${esc(d.reading)}</p>${sameLine(d.action)===sameLine(gpt.action)?'':`<p class="letter-sign">${esc(d.action)}</p>`}
   </section>`).join('');
   const [first,...rest]=gpt.passage.split(/(?<=[.!?。！？])\s+/u);
   return heading+`
@@ -411,7 +413,9 @@ function letterText(r,question,gpt){
     </div>
     ${hand}
     <h2 class="letter-divider">앞으로의 전개</h2>${chapters}
-    <section class="letter-ending"><h2>고민에 대한 조언</h2><p>${esc(gpt.action)}</p>
+    <section class="letter-ending"><h2>고민에 대한 답</h2><p>${esc(gpt.action)}</p>
+      ${gpt.outlook?`<p>${esc(gpt.outlook)}</p>`:''}
+      ${gpt.advice?`<p>${esc(gpt.advice)}</p>`:''}
       <div><img src="${asset('press/quill.webp')}" alt="">별도서관 드림</div>
     </section>
     <details class="daily-evidence"><summary>세 장을 이렇게 읽은 이유</summary>

@@ -89,8 +89,30 @@ function distinctSections(rows) {
   return distinct(rows.map(d=>d.reading)) && distinct(rows.map(d=>d.action));
 }
 
+// Keep the stored action fields readable by existing clients and old replay snapshots.
+function readLetter(value,positions) {
+  const {conclusion,outlook,advice}=value.answer??{};
+  if(!completeSentence(value.passage,500)||!completeSentence(value.reason,380)||
+     !completeSentence(conclusion,220)||!completeSentence(outlook,380)||
+     (advice!==''&&!completeSentence(advice,220))||
+     Object.keys(value.details??{}).length!==positions.length)return null;
+  const details=positions.map(key=>{
+    const {title,reading,signal}=value.details[key]??{};
+    return {title,reading,action:signal};
+  });
+  if(!details.every(validSection)||!distinctSections(details))return null;
+  const summary=[conclusion,outlook,...(advice?[advice]:[])];
+  const signals=details.map(d=>d.action);
+  if([conclusion,outlook,...signals].some(s=>/(?:보세요|하세요|마세요|해봐요|해 봐요)[.!。！]/u.test(s)))return null;
+  const sentences=s=>s.trim().split(/(?<=[.!?。！？])\s+/u);
+  const earlier=[value.passage,...details.map(d=>d.reading)].flatMap(sentences);
+  if(!distinct([...earlier,...signals,...summary.flatMap(sentences)]))return null;
+  return {details,action:conclusion,outlook,...(advice?{advice}:{}),reason:value.reason};
+}
+
 const validScore=n=>Number.isInteger(n)&&n>=0&&n<=100;
 function readDetails(value, plan) {
+  if(plan.letter)return readLetter(value,plan.positions);
   const read=(source,keys)=>{
     if (!source || Object.keys(source).length!==keys.length) return null;
     const rows=keys.map(key=>source[key]);

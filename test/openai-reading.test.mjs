@@ -27,13 +27,14 @@ function manuscript(payload) {
     money:'예상하지 못한 수수료가 붙어 생각보다 돈이 더 나가겠어요.',
     action:'다시 만나고 싶은 사람에게는 오늘 나눈 이야기로 안부를 건네 보세요.'};
   if(!properties.details)return sample;
-  const rows=group=>Object.fromEntries([...group.required].reverse().map(key=>[key,{
-    title:'제목 '+key,reading:'해석 '+key,action:'실천 '+key,
-  }]));
-  if(properties.reason){
-    const details=rows(properties.details);
-    for(const row of Object.values(details)){row.reading+=' 내용이에요.';row.action+=' 실천해 보세요.'}
-    return {...brief,details};
+  if(properties.answer){
+    const details=Object.fromEntries([...properties.details.required].reverse().map(key=>[key,{
+      title:'제목 '+key,reading:'해석 '+key+' 내용이에요.',signal:key+'의 변화가 나타나요.'
+    }]));
+    return {passage:'사정은 이해해도 선뜻 받아들이기는 어려울 듯해요. 처음에는 대답을 망설일 수 있어요.',
+      connection:explanation,question:'어떤 반응이 가장 중요할까요?',reason:'카드에서 확인한 해석의 근거예요.',
+      details,answer:{conclusion:'마음은 열리겠지만 받아들일 범위에는 서로 차이가 남을 것 같아요.',
+        outlook:'이야기를 들은 뒤에도 자신이 감당할 부분을 두고 한동안 고민할 수 있어요.',advice:''}};
   }
   const chapters=group=>Object.fromEntries([...group.required].reverse().map(key=>[key,{
     ...(properties.fields?{score:65}:{}),title:'제목 '+key,reading:'해석 '+key+' 내용이에요.',action:key+'의 실천을 시도해요.',
@@ -317,10 +318,14 @@ test('annual and life editions forecast events while letters answer outcome and 
     assert.doesNotMatch(instructions,/짧은 조건으로만|적극적으로 움직이기|~도 괜찮아요/);
     if(spread==='ORACLE'){
       assert.match(instructions,/결과를 물으면.*선택을 물으면/);
-      assert.match(instructions,/조언은 마지막 action에만/);
+      assert.match(instructions,/반응이나 결과만 물었다면 빈 문자열/);
+      assert.match(instructions,/이해할지와 실제로 받아들일지는 따로/);
+      const fields=payload.text.format.schema.properties;
+      assert.deepEqual(fields.answer.required,['conclusion','outlook','advice']);
+      assert.ok(!fields.action);
       assert.match(instructions,/속마음을 지어내거나/);
       for(const item of Object.values(payload.text.format.schema.properties.details.properties)){
-        assert.match(item.properties.action.description,/신호/);
+        assert.match(item.properties.signal.description,/신호/);
       }
     }else{
       assert.match(instructions,/첫 문장에 무슨 일이 생길지.*어떻게 전개/);
@@ -329,6 +334,40 @@ test('annual and life editions forecast events while letters answer outcome and 
       else assert.match(instructions,/intersectionPair.*카드 방향과 상징/);
     }
   }
+});
+
+test('letters separate a mixed verdict from observable signs and optional practical advice',async()=>{
+  const roles=['지금의 상황','놓치고 있는 점','생각해 볼 선택'];
+  const cards=['WA10','MA17','WA05'].map((cardId,i)=>({...detail(roles[i],i),
+    card:{cardId,orientation:'UPRIGHT'},evidenceIds:['TAROT:'+cardId+':UPRIGHT']}));
+  const input={...report(cards,'ORACLE'),press:true,chart,concern:'상대가 제 사정을 이해하고 받아들일까요?'};
+  let change=()=>{};
+  const reflect=createReflection({key:'test',model:'test',request:async(_,o)=>{
+    const payload=JSON.parse(o.body);
+    const value=manuscript(payload);
+    const signs=['상대가 대답하기 전에 잠시 말을 멈출 수 있어요.','한 번 들은 사정을 다시 자세히 물어볼 수 있어요.',
+      '함께할 수 있는 일과 어려운 일을 나눠 말할 수 있어요.'];
+    const rows=payload.text.format.schema.properties.details.required.map(key=>value.details[key]);
+    rows.forEach((row,i)=>{row.signal=signs[i]});
+    change(value,rows);
+    return reply(value);
+  }});
+  const answer=await reflect(input);
+  assert.match(answer.action,/받아들일 범위/);
+  assert.match(answer.outlook,/감당할 부분/);
+  assert.equal(answer.advice,undefined);
+  assert.match(answer.details[2].action,/함께할 수 있는 일/);
+  for(change of [
+    (v,rows)=>{v.answer.conclusion=rows[2].signal.replaceAll(' ','').replace('.','!')},
+    (v,rows)=>{v.answer.outlook+=' '+rows[0].reading},
+    (v,rows)=>{rows[1].signal='질문 하나로 뜻을 확인해 보세요.'},
+    v=>{v.answer.conclusion='서로의 입장을 잘 생각해 보세요.'},
+    v=>{v.answer.conclusion=v.passage.split('. ')[0]+'.'},
+    v=>{delete v.answer.outlook},
+    v=>{v.answer.advice='<br>'}
+  ])assert.equal(await reflect(input),null);
+  change=v=>{v.answer.advice='상대에게 원하는 도움이 무엇인지 먼저 알려 주세요.'};
+  assert.match((await reflect({...input,concern:'어떻게 도움을 청할까요?'})).advice,/원하는 도움/);
 });
 
 test('partial, misplaced or unsafe details never get presented as a complete GPT report',async()=>{

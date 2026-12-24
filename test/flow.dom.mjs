@@ -40,6 +40,10 @@ async function open(t,edition='daily',search='',setup=()=>{},source=page){
         const section=key=>({score:70,basis:'하늘 근거 '+key,title:'제목 '+key,reading:'본문 '+key,action:'실천 '+key});
         if(request.spread!=='DAILY'){
           reflection.details=request.cards.map(c=>section(c.id));
+          if(request.spread==='ORACLE')Object.assign(reflection,{
+            action:'사정을 이해해도 받아들이기까지는 시간이 걸릴 듯해요.',
+            outlook:'처음에는 망설이다가 함께할 방법을 물어볼 수 있어요.'
+          });
           reflection.letter='맺음말 원고';
           if(request.pairs)reflection.fields=Object.fromEntries(['work','love','people','money','rest']
             .map((key,i)=>[key,section(key+' '+request.pairs[i].join('/'))]));
@@ -602,7 +606,10 @@ test('the letter sends the question with its three positions and only reopens th
   assert.equal(find('.report blockquote').textContent,prompt);
   assert.equal(find('.report .letter-question'),null);
   assert.equal(find('.report .daily-evidence').open,false);
-  assert.match(find('.letter-ending').textContent,/실천 문장/);
+  assert.equal(find('.letter-ending h2').textContent,'고민에 대한 답');
+  assert.match(find('.letter-ending h2+p').textContent,/받아들이기까지/);
+  assert.match(find('.letter-ending p+p').textContent,/함께할 방법/);
+  assert.equal(doc.querySelectorAll('.letter-ending p').length,2);
   assert.equal(w.localStorage.length,2);
   assert.deepEqual(savedProfile(w),reader);
   const rows=Array.from(doc.querySelectorAll('.report article'));
@@ -616,6 +623,7 @@ test('the letter sends the question with its three positions and only reopens th
   restored.find('#past').click();
   (await restored.wait('.entry')).click();
   assert.equal((await restored.wait('.report .letter-lead')).textContent,find('.letter-lead').textContent);
+  assert.equal(restored.find('.letter-ending').textContent,find('.letter-ending').textContent);
   assert.equal(restored.find('blockquote'),null);
   (await restored.wait('.letter-nav .rp-home')).click();
   await restored.wait('body.home #cover[data-edition="0"]');

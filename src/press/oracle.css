@@ -97,8 +97,9 @@
 .letter-chapter p,.letter-ending p{font:400 clamp(16px,1.5vw,19px)/1.85 var(--ko);margin:0}
 .letter-chapter .letter-sign{margin-top:.7em;color:#594027}
 .letter-ending{border-block:3px double var(--rule);padding:clamp(26px,3vw,40px) 0;break-inside:avoid}
-.kind3 .letter-ending h2,.letter-ending p{color:var(--accent)}
-.letter-ending p{font-size:clamp(19px,1.85vw,25px);font-weight:700;letter-spacing:-.035em}
+.kind3 .letter-ending h2,.letter-ending h2+p{color:var(--accent)}
+.letter-ending h2+p{font-size:clamp(19px,1.85vw,25px);font-weight:700;letter-spacing:-.035em}
+.letter-ending p+p{margin-top:.7em}
 .letter-ending div{display:flex;justify-content:end;align-items:center;gap:12px;margin-top:1.25em;color:var(--sepia)}
 .letter-ending img{width:56px;mix-blend-mode:multiply}
 .kind3>.daily-evidence{margin:1em 0}
@@ -127,7 +128,7 @@
   .letter-spread{margin:18pt 0}
   .letter-spread .letter-face{max-width:30mm}
   .letter-spread button{opacity:1}
-  .kind3 .letter-lead,.letter-chapter p,.letter-ending p{font-size:12pt}
+  .kind3 .letter-lead,.letter-chapter p,.letter-ending p,.letter-ending h2+p{font-size:12pt}
   .letter-chapter,.letter-ending{padding:12pt 0}
   .kind3 .letter-divider{break-after:avoid}
 }
