@@ -983,3 +983,39 @@ test('forward reopens the directory and a different action replaces the forward 
   await wait('#modal[open] #archive-list');
   assert.equal(find('#directory[open]'),null);
 });
+
+test('a saved report picks up only its newer admin revision and keeps it when offline',async t=>{
+  const {w,find,wait}=await reachDeck(t,'daily');
+  const send=w.fetch,ticket='T'.repeat(43);
+  let refreshed;
+  w.fetch=async(path,opts)=>{
+    const response=await send(path,opts);
+    if(!path.endsWith('/reflection'))return response;
+    const body=await response.json();
+    refreshed={...body.reflection,title:'새로 갱신한 제목'};
+    return {ok:true,json:async()=>({...body,ticket})};
+  };
+  find('.dp-card[tabindex="0"]').click();
+  (await wait('.dp-action button')).click();
+  (await wait('.dp-return')).click();
+  await wait('.daily-prose');
+  const again=await open(t,'daily','',restoreTab(w));
+  const original=again.w.fetch;
+  let checks=0;
+  again.w.fetch=(path,opts)=>{
+    if(!path.endsWith('/update'))return original(path,opts);
+    checks++;
+    assert.deepEqual(JSON.parse(opts.body),{ticket,version:0});
+    return {ok:true,json:async()=>({reflection:refreshed,version:1})};
+  };
+  again.find('#admit').click();
+  await again.wait('.daily-prose h2');
+  await delay(50);
+  assert.equal(again.find('.daily-prose h2').textContent,refreshed.title);
+  assert.equal(checks,1);
+  assert.equal(again.calls.length,0);
+  const last=await open(t,'daily','',restoreTab(again.w));
+  last.w.fetch=async()=>{throw Error('offline')};
+  last.find('#admit').click();
+  assert.equal((await last.wait('.daily-prose h2')).textContent,refreshed.title);
+});

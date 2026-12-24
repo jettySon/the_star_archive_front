@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
+import {adminPanel} from './press-admin.mjs';
+import {clientIP,pressLedger} from './press-ledger.mjs';
 import {createPressReflection} from './press-reflection.mjs';
 
 const root = new URL('./', import.meta.url);
@@ -23,12 +25,32 @@ export function createPressServer(apiOrigin, guestOptions, page, legacy) {
   const fixed=Buffer.isBuffer(page);
   const etag=fixed?'W/"'+createHash('sha256').update(page).digest('hex')+'"':null;
   const immutable=new Set(fixed?page.toString().match(/\/(?:press-assets|assets\/art)\/[\w./-]+\?v=[a-f0-9]{16}/g):[]);
-  const pressReflection = createPressReflection(apiOrigin, guestOptions.reflect, guestOptions.reviewedContent, guestOptions);
-  const server=createServer(async (request, response) => {
-    if (request.url === '/guest/press/reflection'||request.url === '/guest/press/usage'){
-      try{await pressReflection(request,response)}
-      catch{if(!response.headersSent)response.writeHead(503);response.end()}
-      return;
+  const ledger=guestOptions.reflect||guestOptions.adminKey||guestOptions.usageFile?pressLedger(guestOptions):null;
+  const pressReflection=createPressReflection(apiOrigin,guestOptions.reflect,guestOptions.reviewedContent,{...guestOptions,ledger});
+  const admin=adminPanel(guestOptions,ledger,pressReflection.regenerate);
+  const server=createServer(async (request,response)=>{
+    const reading=request.url==='/guest/press/reflection'||request.url==='/guest/press/usage'||request.url==='/guest/press/update';
+    const panel=request.url==='/admin'||request.url.startsWith('/admin/');
+    const deny=blocked=>response.writeHead(403,{'Cache-Control':'no-store','Content-Type':reading?'application/json':'text/plain; charset=utf-8'})
+      .end(reading?JSON.stringify({reflection:null,code:blocked?'BLOCKED':'FORBIDDEN'}):'이 네트워크에서는 별도서관에 접근할 수 없습니다.');
+    try{
+      // The container health probe has no proxy headers and cannot read site content.
+      if(fixed&&request.method==='HEAD'&&request.url==='/healthz'&&request.socket?.remoteAddress==='127.0.0.1'){
+        return response.writeHead(200).end();
+      }
+      if(panel&&!admin)return response.writeHead(404).end();
+      let address;
+      if(ledger&&(reading||panel||ledger.hasBlocks())){
+        const ip=await clientIP(request,guestOptions,reading||(panel&&request.method!=='GET'));
+        if(!ip)return deny();
+        address=ledger.identify(ip);
+        if(ledger.blocked(address))return deny(true);
+      }
+      if(panel)return await admin(request,response,address);
+      if(reading)return await pressReflection(request,response,address);
+    }catch{
+      if(!response.headersSent)response.writeHead(503,{'Cache-Control':'no-store'});
+      return response.end();
     }
     if (legacy && await legacy(request,response)) return;
     const path = request.url?.split('?')[0];
@@ -74,6 +96,6 @@ export function createPressServer(apiOrigin, guestOptions, page, legacy) {
     if (request.method === 'HEAD') response.end();
     else createReadStream(url).on('error', () => response.destroy()).pipe(response);
   });
-  server.once('close',pressReflection.close);
+  if(ledger)server.once('close',ledger.close);
   return server;
 }

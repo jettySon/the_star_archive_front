@@ -2,6 +2,8 @@ import {createGuestDaily} from './guest-daily.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildPress} from './scripts/build-press.mjs';
+import {readAdminKey} from './press-admin.mjs';
+import {mkdirSync} from 'node:fs';
 import {createPressServer} from './press-http.mjs';
 
 const mime={'.json':'application/json'};
@@ -85,8 +87,15 @@ export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http
   });
 }
 
+export function localLedgerOptions(){
+  const storage=new URL('./.local/',import.meta.url);
+  mkdirSync(storage,{recursive:true,mode:0o700});
+  return {usageFile:new URL('press-usage.sqlite',storage),
+    adminKey:process.env.STAR_ADMIN_KEY??readAdminKey(new URL('admin.key',storage))};
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  createAppServer().listen(Number(process.env.PORT ?? 4173), '127.0.0.1', function () {
+  createAppServer(undefined,null,localLedgerOptions()).listen(Number(process.env.PORT ?? 4173), '127.0.0.1', function () {
     console.log(`The Star Archive  http://127.0.0.1:${this.address().port}`);
   });
 }

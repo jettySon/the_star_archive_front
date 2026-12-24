@@ -152,7 +152,7 @@ export function configuredReflection(keyFile=new URL('./.local/openai.key',impor
 }
 
 export function createReflection({key, model, request = fetch, warn = console.warn}) {
-  return async function reflect(report) {
+  async function reflect(report,observe) {
     try {
       const input = cardInput(report);
       if (!input) return null;
@@ -171,18 +171,34 @@ export function createReflection({key, model, request = fetch, warn = console.wa
         plan.format.schema=objectSchema({passage,connection,...body,question});
         plan.instructions=[chartInstructions(input.spread),plan.instructions??detailedInstructions(!!plan.fields),connectionGuide].join('\n');
       }
+      const body=JSON.stringify({model, store:false, max_output_tokens:plan ? (plan.fields ? 8000 : 4000) : 600,
+        instructions:plan?.instructions ?? instructions, input:JSON.stringify(input), text:{format:plan?.format ?? format}});
+      // Freeze the exact provider payload and the parser inputs, never the Authorization header.
+      const parser=plan?{...plan,format:undefined,instructions:undefined,sky:chartLines(report.chart)}:null;
+      return execute({body,parser},observe);
+    }catch{
+      warn('OpenAI 요청을 구성하지 못했습니다.');
+      return null;
+    }
+  }
+  async function execute(snapshot,observe){
+    const {body,parser:plan}=snapshot;
+    const started=performance.now();
+    let status,usage,outcome='network';
+    try{
       const response = await request('https://api.openai.com/v1/responses', {
         method:'POST', redirect:'error', signal:AbortSignal.timeout(plan ? 150000 : 12000),
-        headers:{Authorization:'Bearer ' + key, 'Content-Type':'application/json'},
-        body:JSON.stringify({model, store:false, max_output_tokens:plan ? (plan.fields ? 8000 : 4000) : 600,
-          instructions:plan?.instructions ?? instructions, input:JSON.stringify(input), text:{format:plan?.format ?? format}}),
+        headers:{Authorization:'Bearer ' + key, 'Content-Type':'application/json'},body,
       });
+      status=response.status;
+      outcome=response.ok?'invalid':'http';
       if (!response.ok) {
-        if(report.press&&response.status===429){
+        if(plan&&response.status===429){
           const {error}=await response.json().catch(()=>null)??{};
           const reason=error?.code??error?.type;
           if(reason==='credit_balance_exhausted'||reason==='insufficient_quota'){
             warn('새 운세 해석을 일시 중단합니다.');
+            outcome='quota';
             return readingPaused;
           }
         }
@@ -190,6 +206,7 @@ export function createReflection({key, model, request = fetch, warn = console.wa
         return null;
       }
       const result = await response.json();
+      usage=result.usage;
       const message = result.output?.find(item => item.type === 'message' && item.role === 'assistant');
       if (result.status !== 'completed' || message?.content?.length !== 1
         || message.content[0].type !== 'output_text') return null;
@@ -204,15 +221,21 @@ export function createReflection({key, model, request = fetch, warn = console.wa
         extra.connection=connection.trim();
         const {rows,angle}=plan.evidence;
         extra.pair=plan.source;
-        extra.sky=chartLines(report.chart);
+        extra.sky=[...plan.sky];
         if(angle)extra.sky.push(angle);
         if(extra.details)extra.details.forEach((d,i)=>{d.basis=rows[i]});
       }
+      outcome='ok';
       return {passage:passage.trim(), question:question.trim(), ...extra};
     } catch {
       // Upstream errors can include the key or request body. Do not log them.
       warn('OpenAI 응답을 사용할 수 없습니다.');
       return null;
+    }finally{
+      if(observe)observe({model:JSON.parse(body).model,status,outcome,usage,
+        elapsed:Math.round(performance.now()-started)},snapshot);
     }
-  };
+  }
+  reflect.replay=execute;
+  return reflect;
 }

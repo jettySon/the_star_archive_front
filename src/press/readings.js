@@ -31,6 +31,7 @@ async function refreshUsage(){
   try{
     const response=await fetch('./guest/press/usage',{method:'POST',headers:{'Content-Type':'application/json'},
       body:'{}',redirect:'error',signal:AbortSignal.timeout?.(5000)});
+    if(response.status===403&&(await response.json()).code==='BLOCKED')return location.reload();
     if(!response.ok)return;
     const {usage}=await response.json();
     if(usage&&revision===usageRevision){
@@ -293,6 +294,7 @@ function openRecord(record){
     box.close();
     // Reopening a completed letter from history must omit the original question.
     if(record.kind===3&&record.gpt&&$('letter-copy')?.querySelector('blockquote'))renderReading(record);
+    checkSavedUpdate(record);
     return;
   }
   const origin=fromList?{...archivePosition(),edition,at:recordTime(record),
@@ -304,6 +306,25 @@ function presentRecord(record,origin){
   selectEdition(record.kind||0);
   entry=record;
   archiveOrigin=origin;
+  displaySaved();
+  checkSavedUpdate(record);
+}
+async function checkSavedUpdate(record){
+  if(!record.ticket||!record.gpt||record.example||document.body.dataset.gpt!=='enabled')return;
+  try{
+    const response=await fetch('./guest/press/update',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ticket:record.ticket,version:record.version??0}),redirect:'error',signal:AbortSignal.timeout?.(5000)});
+    if(!response.ok)return;
+    const {reflection,version}=await response.json();
+    syncReadings();
+    if(!state.log.includes(record)||!Number.isSafeInteger(version)||version<=(record.version??0)||
+       !window.press.validReflection(record.kind,reflection))return;
+    Object.assign(record,{gpt:reflection,version});
+    persistReading(record,true);
+    if(entry===record&&page!=='home'&&!box.open)displaySaved();
+  }catch{} // Reopening must still work with the local copy if the network is unavailable.
+}
+function displaySaved(){
   if(entry.spread){
     show('sky',{...entry.spread,reader:entry.name,birth:entry.date,time:entry.time||''});
   }else if(entry.kind)renderReading(entry); else show('result');
@@ -457,13 +478,15 @@ async function sendReading(record,request){
   const response=await fetch('./guest/press/reflection',{method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify(request),redirect:'error',signal:AbortSignal.timeout?.(160000)});
+  if(response.status===403&&(await response.json()).code==='BLOCKED')return location.reload();
   if(!response.ok&&response.status!==429&&response.status!==503)return;
-  const {reflection,code,usage}=await response.json();
+  const {reflection,code,usage,ticket}=await response.json();
   if(usage){usageRevision++;ipUsage=usage}
   if(response.status===503){record.paused=code==='READING_PAUSED';return}
   if(response.status===429){record.limited=code==='FREE_LIMIT';return}
   if(!api.validReflection(record.kind,reflection))return;
   record.gpt=reflection;
+  if(ticket)Object.assign(record,{ticket,version:0});
   persistReading(record,true);
 }
 function requestReading(record,request){

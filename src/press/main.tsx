@@ -522,7 +522,7 @@ function Press(){
             aria-invalid={!!warning} placeholder="새로운 일을 시작해도 좋을까요?" value={question} readOnly={opening}
             onChange={ev=>{write(ev.target.value);warn('')}}/>
           <div id="letterNote">{document.body.dataset.gpt==='enabled'
-            ?'질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요. 답신은 이 브라우저에 저장돼요. 개인정보는 빼 주세요.'
+            ?'질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요. 관리자 재요청을 위해 질문을 포함한 요청과 갱신 결과를 서버에 암호화해 최대 90일 보관해요. 개인정보는 빼 주세요.'
             :'질문 원문은 저장하지 않아요.'}<span>{question.length} / 160</span></div>
           <div className="letter-count">무료 상담 {cover.remaining}회 남음 · 총 {cover.limit}회</div>
           <p role="alert" id="warning">{warning}</p></>}{ticket}

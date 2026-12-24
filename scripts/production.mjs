@@ -1,5 +1,6 @@
 import {lookup} from 'node:dns/promises';
 import {readFileSync} from 'node:fs';
+import {readAdminKey} from '../press-admin.mjs';
 import {createPressServer} from '../press-http.mjs';
 import {configuredReflection} from '../openai-reading.mjs';
 import {reviewedContent} from './reviewed-content.mjs';
@@ -16,6 +17,7 @@ const server=createPressServer(null,{
   compressedPage:readFileSync(new URL('./index.html.br',import.meta.url)),
   publicOrigin,reflect,maxConcurrent:4,
   reviewedContent:reviewedContent('/run/secrets/cards.json'),
+  adminKey:readAdminKey('/data/admin.key'),
   usageFile:'/data/press-usage.sqlite',
   // Resolve again after Caddy restarts. Do not trust the whole Docker subnet.
   async trustProxy(peer){

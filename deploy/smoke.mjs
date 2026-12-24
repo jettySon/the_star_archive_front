@@ -22,7 +22,7 @@ const usage='/guest/press/usage';
 assert.match((await send('/')).body,/data-gpt="enabled"/);
 for(const path of ['/press-assets/press/favicon.svg','/assets/art/MA00.webp'])
   assert.equal((await send(path)).status,200,path);
-for(const path of ['/app.mjs','/private/cards.json','/run/secrets/reading','/data/press-usage.sqlite',
+for(const path of ['/admin','/admin/admin.js','/data/admin.key','/data/press-usage.sqlite.replay-key','/app.mjs','/private/cards.json','/run/secrets/reading','/data/press-usage.sqlite',
   '/api/v1/fortune-readings','/guest/daily/test'])
   assert.equal((await send(path)).status,404,path);
 assert.equal((await send(usage,'127.0.0.1')).status,403);

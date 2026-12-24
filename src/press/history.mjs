@@ -43,8 +43,8 @@ function validRecord(r,today){
 export function saveReading(r,update=false){
   const id=key(r);
   if(update&&!localStorage.getItem(id))return;
-  const {name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly}=r;
-  localStorage.setItem(id,JSON.stringify({name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly}));
+  const {name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly,ticket,version}=r;
+  localStorage.setItem(id,JSON.stringify({name,date,time,day,kind,card,reversed,at,year,spread,phase,draw,gpt,localOnly,ticket,version}));
 }
 function keys(){
   return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k?.startsWith(prefix));
@@ -58,6 +58,8 @@ export function loadHistory(today){
       if(!validRecord(r,today)||key(r)!==id)continue;
       if(r.localOnly!==true)delete r.localOnly;
       if(!validReflection(r.kind,r.gpt))delete r.gpt;
+      if(typeof r.ticket!=='string'||!/^[-_a-zA-Z0-9]{43}$/.test(r.ticket))delete r.ticket;
+      if(!Number.isSafeInteger(r.version)||r.version<0)delete r.version;
       log.push(r);
     }catch{} // One damaged record must not hide the others.
   }

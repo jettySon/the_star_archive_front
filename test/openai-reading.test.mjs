@@ -628,3 +628,103 @@ test('balance errors pause all readers across restarts without charging a draw; 
   assert.equal((await post(a)).usage.daily,true);
   assert.equal(calls,3);
 });
+
+test('an admin can replay encrypted requests after restart, with metered calls and private versioned updates',async t=>{
+  const {readFileSync}=await import('node:fs');
+  const {randomBytes}=await import('node:crypto');
+  const dir=mkdtempSync(join(tmpdir(),'archive-replay-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const usageFile=join(dir,'archive.sqlite');
+  const adminKey=randomBytes(32).toString('base64url');
+  const cards=Array.from({length:13},(_,i)=>({id:'MA'+String(i).padStart(2,'0'),reversed:false}));
+  const reviewedContent={tarot:cards.map(c=>({cardId:c.id,orientation:'UPRIGHT',summary:'가상 카드'}))};
+  const sent=[];
+  let mode='ok',now=new Date('2026-12-20T13:00:00Z'),url,cookie='';
+  const ready=Promise.withResolvers(),release=Promise.withResolvers();
+  const server=model=>createAppServer(undefined,null,{adminKey,usageFile,reviewedContent,clock:()=>now,
+    reflect:createReflection({key:'only-for-test',model,warn(){},request:async(_,options)=>{
+      sent.push(options.body);
+      if(mode==='delay'){ready.resolve();await release.promise}
+      if(mode==='fail')return new Response('',{status:500});
+      const value=manuscript(JSON.parse(options.body));
+      if(sent.length>4)value.passage='새로운 만남이 기다리고 있어요.';
+      const json=await reply(value).json();
+      json.usage={input_tokens:108,output_tokens:34,total_tokens:142,
+        input_tokens_details:{cached_tokens:9},output_tokens_details:{reasoning_tokens:4}};
+      if(mode==='invalid')json.output=[];
+      return Response.json(json);
+    }})});
+  const post=async(path,body={})=>{
+    const response=await fetch(url+path,{method:'POST',headers:{origin:url,'Content-Type':'application/json',cookie},
+      body:JSON.stringify(body)});
+    if(path==='/admin/login')cookie=response.headers.get('set-cookie').split(';')[0];
+    return {status:response.status,...await response.json()};
+  };
+  const first=server('first-model');
+  url=await listen(t,first);
+  const records=[];
+  for(const [spread,n] of [['DAILY',1],['ALMANAC',13],['FORTUNA',7],['ORACLE',3]]){
+    const body={spread,cards:cards.slice(0,n),chart:spread==='ALMANAC'?{...chart,year:2027}:chart,
+      ...(spread==='ORACLE'?{question:'가상 발표를 맡을까요?'}:{})};
+    const result=await post('/guest/press/reflection',body);
+    assert.ok(result.reflection,spread);
+    assert.match(result.ticket,/^[-\w]{43}$/);
+    records.push(result);
+    if(spread==='DAILY')await post('/guest/press/reflection',body);
+  }
+  assert.equal(sent.length,4);
+  const before=(await post('/guest/press/usage')).usage;
+  await new Promise(resolve=>first.close(resolve));
+  url=await listen(t,server('other-model'));
+  for(const op of ['regenerate','calls'])assert.equal((await post('/admin/'+op)).status,401);
+  await post('/admin/login',{key:adminKey});
+  const rows=(await post('/admin/events')).rows.reverse();
+  assert.equal(rows.length,4);
+  assert.doesNotMatch(JSON.stringify(rows),/가상 발표|instructions|ticket|original/);
+  for(const [i,{ref,version}] of rows.entries()){
+    assert.equal(version,0);
+    const result=await post('/admin/regenerate',{ref,version});
+    assert.equal(result.version,1);
+    assert.equal(sent[4+i],sent[i]);
+    const ticket=records[i].ticket;
+    const update=await post('/guest/press/update',{ticket,version:0});
+    assert.equal(update.version,1);
+    assert.match(update.reflection.passage,/새로운 만남/);
+    assert.equal((await post('/guest/press/update',{ticket,version:1})).reflection,undefined);
+    assert.equal((await post('/guest/press/update',{ticket:ref,version:0})).reflection,undefined);
+  }
+  const {ref}=rows[3];
+  assert.equal((await post('/admin/regenerate',{ref,version:0})).error,'STALE');
+  mode='fail';
+  assert.equal((await post('/admin/regenerate',{ref,version:1})).error,'FAILED');
+  mode='invalid';
+  assert.equal((await post('/admin/regenerate',{ref,version:1})).error,'FAILED');
+  assert.equal((await post('/guest/press/update',{ticket:records[3].ticket,version:0})).version,1);
+  mode='delay';
+  const replay=post('/admin/regenerate',{ref,version:1});
+  await ready.promise;
+  try{
+    assert.equal((await post('/admin/regenerate',{ref,version:1})).error,'BUSY');
+  }finally{release.resolve()}
+  assert.equal((await replay).version,2);
+  assert.equal(sent.length,11);
+  assert.deepEqual((await post('/guest/press/usage')).usage,before);
+  const calls=await post('/admin/calls',{days:1});
+  assert.deepEqual(calls.totals,{calls:11,failed:2,measured:10,input:1080,output:340,total:1420});
+  assert.equal(calls.rows[0].model,'first-model');
+  assert.equal(calls.rows[0].cached,9);
+  assert.equal(calls.rows[0].reasoning,4);
+  assert.equal(calls.rows[1].outcome,'invalid');
+  assert.equal(calls.rows[2].status,500);
+  assert.equal(calls.rows[2].total,null);
+  assert.doesNotMatch(readFileSync(usageFile,'utf8'),/가상 발표|새로운 만남|only-for-test|instructions/);
+  now=new Date(+now+86400000);
+  await post('/admin/login',{key:adminKey});
+  assert.equal((await post('/admin/calls')).totals.calls,0);
+  assert.equal((await post('/admin/calls',{days:7})).totals.calls,11);
+  now=new Date(+now+89*86400000);
+  await post('/admin/login',{key:adminKey});
+  assert.equal((await post('/admin/calls',{days:90})).totals.calls,0);
+  assert.equal((await post('/admin/regenerate',{ref,version:2})).error,'STALE');
+  assert.equal((await post('/guest/press/update',{ticket:records[3].ticket,version:0})).reflection,undefined);
+});

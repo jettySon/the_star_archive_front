@@ -1,6 +1,4 @@
-import {DatabaseSync} from 'node:sqlite';
-import {createHash,createHmac} from 'node:crypto';
-import {isIP} from 'node:net';
+import {createHash} from 'node:crypto';
 import {readingScope,letterLimit} from './src/press/allowance.mjs';
 import {validReflection} from './src/press/history.mjs';
 import deck from './assets/cards.json' with {type:'json'};
@@ -42,7 +40,7 @@ function valid(body) {
 
 // The printed editions deal their own cards. Resolve those exact cards against the published
 // meanings without drawing another hand. Only ORACLE includes a reader's question.
-async function assemble(origin, {spread, cards, pairs, chart, question}, reflect, content) {
+async function assemble(origin, {spread, cards, pairs, chart, question}, reflect, content, observe) {
   if(!content){
     const response = await fetch(new URL('/api/v1/knowledge/release',origin), {
       redirect:'error',signal:AbortSignal.timeout(4000),
@@ -62,68 +60,54 @@ async function assemble(origin, {spread, cards, pairs, chart, question}, reflect
       evidenceIds:[id],symbolism:row.summary});
   }
   return reflect({fortuneType:spread, pairs, topic:'GENERAL', cards:details, evidence,
-    press:true, chart, moon:chartPhase(chart.now), concern:question});
-}
-
-// Collapse IPv4-mapped IPv6 and alternate IPv6 spellings into one address.
-function canonicalIP(raw){
-  if(!isIP(raw)||raw.includes('%'))return;
-  if(isIP(raw)===4)return raw;
-  const address=new URL('http://['+raw+']/').hostname.slice(1,-1);
-  if(!address.startsWith('::ffff:'))return address;
-  return address.slice(7).split(':').flatMap(hex=>{
-    const n=parseInt(hex,16);
-    return [n>>8,n&255];
-  }).join('.');
-}
-
-async function clientIP(req,publicOrigin,trustProxy){
-  const peer=canonicalIP(req.socket.remoteAddress);
-  const loopback=peer==='127.0.0.1'||peer==='::1';
-  const {host,origin}=req.headers;
-  if(publicOrigin){
-    if(origin!==publicOrigin||host!==new URL(publicOrigin).host)return;
-    // Local mode only trusts loopback. Containers must verify their own proxy peer.
-    if(trustProxy){
-      const trusted=typeof trustProxy==='function'?await trustProxy(peer):loopback;
-      return trusted?canonicalIP(req.headers['x-real-ip']):undefined;
-    }
-  }else{
-    if(trustProxy||!loopback||origin!=='http://'+host||
-      !['localhost:'+req.socket.localPort,'127.0.0.1:'+req.socket.localPort].includes(host))return;
-  }
-  return peer;
+    press:true, chart, moon:chartPhase(chart.now), concern:question},observe);
 }
 
 export function createPressReflection(origin, reflect, content, {
-  usageFile=':memory:',clock=()=>new Date(),publicOrigin,trustProxy=false,maxConcurrent=Infinity
+  ledger,clock=()=>new Date(),maxConcurrent=Infinity
 }={}) {
-  const pending = new Map(), active=new Map();
+  const pending = new Map(), active=ledger?.active;
   const completed=new Set();
   let inFlight=0;
   let day = koreanDay(clock());
-  const db=reflect?new DatabaseSync(usageFile):null;
-  db?.exec(`PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS reading_pause(id INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS ip_key(id INTEGER PRIMARY KEY, secret BLOB NOT NULL);
-    INSERT OR IGNORE INTO ip_key VALUES(1,randomblob(32));
-    CREATE TABLE IF NOT EXISTS ip_usage(address TEXT,scope TEXT,used INTEGER,stamp TEXT,
-      PRIMARY KEY(address,scope))`);
-  const secret=db?.prepare('SELECT secret FROM ip_key WHERE id=1').get().secret;
-  const pause=db?.prepare('INSERT OR REPLACE INTO reading_pause VALUES(1,?)');
-  let resumeAt=db?.prepare('SELECT until_ms FROM reading_pause WHERE id=1').get()?.until_ms??0;
+  let resumeAt=ledger?.resumeAt??0;
   const paused=()=>clock().getTime()<resumeAt;
-  const lookup=db?.prepare('SELECT used,stamp FROM ip_usage WHERE address=? AND scope=?');
-  const save=db?.prepare(`INSERT INTO ip_usage VALUES(?,?,1,?)
-    ON CONFLICT(address,scope) DO UPDATE SET used=used+1 WHERE used<?`);
+  const refreshing=new Set();
+  function pause(){
+    resumeAt=clock().getTime()+pauseMs;
+    ledger.pause(resumeAt);
+  }
+  // Only called by the authenticated admin handler. Never accept a prompt from the browser.
+  async function regenerate({ref,version}){
+    if(typeof ref!=='string'||!Number.isSafeInteger(version))return {error:'INVALID'};
+    if(!reflect?.replay)return {error:'OFFLINE'};
+    if(paused())return {error:'PAUSED'};
+    if(refreshing.has(ref)||inFlight>=maxConcurrent)return {error:'BUSY'};
+    ledger.maintain();
+    const row=ledger.archive.original(ref);
+    if(!row||row.version!==version)return {error:'STALE'};
+    const kind=['daily','annual','life','oracle'].indexOf(row.scope.split(':')[0]);
+    refreshing.add(ref);
+    inFlight++;
+    try{
+      const value=await reflect.replay(row.snapshot,meta=>ledger.archive.observe(row.address,row.scope,'refresh',meta));
+      if(value===readingPaused){pause();return {error:'PAUSED'}}
+      if(!validReflection(kind,value))return {error:'FAILED'};
+      ledger.maintain();
+      if(!ledger.publish(ref,row,value))return {error:'STALE'};
+      return {ok:true,version:version+1};
+    }finally{
+      refreshing.delete(ref);
+      inFlight--;
+    }
+  }
   const hash=input=>createHash('sha256').update(input).digest('hex');
-  async function handle(req,res){
-    const send = (status, reflection=null, code=undefined, usage=undefined) => res.writeHead(status,{
+  async function handle(req,res,address){
+    const send = (status, reflection=null, code=undefined, usage=undefined,ticket=undefined) => res.writeHead(status,{
       'Content-Type':'application/json','Cache-Control':'no-store',
-    }).end(JSON.stringify({reflection,code,usage}));
-    if (!reflect) return send(404);
-    const ip=await clientIP(req,publicOrigin,trustProxy);
-    if(!ip||req.method!=='POST'||req.headers['content-type']!=='application/json')return send(403);
+    }).end(JSON.stringify({reflection,code,usage,ticket}));
+    if (!reflect&&req.url!=='/guest/press/update') return send(404);
+    if(!address||req.method!=='POST'||req.headers['content-type']!=='application/json')return send(403);
     let body;
     try {
       let size=0;
@@ -135,18 +119,21 @@ export function createPressReflection(origin, reflect, content, {
       }
       body=JSON.parse(Buffer.concat(chunks).toString());
     } catch {return send(400);}
-    const address=createHmac('sha256',secret).update(ip).digest('hex');
-    const today=koreanDay(clock());
+    if(ledger.blocked(address))return send(403,null,'BLOCKED');
+    const today=ledger.maintain();
+    if(req.url==='/guest/press/update'){
+      const update=ledger.archive.update(body?.ticket,body?.version);
+      return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(update??{}));
+    }
     if(day!==today){
       day=today;
       pending.clear();
       completed.clear();
-      db.prepare("DELETE FROM ip_usage WHERE scope LIKE 'daily:%' AND scope<?").run('daily:'+today);
     }
-    // Never send the address, a persistent identifier or another reader's results.
+    // Usage never includes the address, tickets or another reader’s results.
     function status(){
       const year=Number(today.slice(0,4));
-      const used=scope=>lookup.get(address,scope)?.used??0;
+      const used=scope=>ledger.lookup(address,scope)?.used??0;
       return {
         day:today,daily:!!used(readingScope(0,today)),life:!!used('life'),
         annual:[year,year+1].filter(y=>used(readingScope(1,today,y))),
@@ -165,14 +152,15 @@ export function createPressReflection(origin, reflect, content, {
     const owner=address+'/'+scope;
     const oracle=kind===3,limit=oracle?letterLimit:1;
     if(kind===1)body.pairs??=annualPairs(body.cards);
-    // Never cache a question or its answer. Other editions can replay an
+    // Keep consultations out of the shared cache. Other editions can replay an
     // identical completed request from the existing in-memory result cache.
     const key=oracle?null:hash(JSON.stringify([body.spread,body.cards.map(c=>[c.id,c.reversed]),
       body.pairs,body.chart.natal,body.chart.now,body.chart.year]));
-    const receipt=lookup.get(address,scope);
+    const receipt=ledger.lookup(address,scope);
     const busy=active.get(owner);
     if(!oracle&&pending.has(key)&&(receipt?.stamp===key||busy?.key===key)){
-      const result=await pending.get(key);
+      const {result}=await pending.get(key);
+      if(ledger.blocked(address))return send(403,null,'BLOCKED');
       if(result===readingPaused)return unavailable();
       return send(200,result,undefined,status());
     }
@@ -186,19 +174,20 @@ export function createPressReflection(origin, reflect, content, {
     active.set(owner,reservation);
     try{
       if(!cached)inFlight++;
-      const task=cached??assemble(origin,body,reflect,content)
+      let snapshot;
+      const observe=(meta,original)=>{
+        ledger.archive.observe(address,scope,'read',meta);
+        if(meta.outcome==='ok')snapshot=original;
+      };
+      const task=cached??assemble(origin,body,reflect,content,observe)
         .then(value=>{
-          if(value===readingPaused){
-            // Only a real request after the cooldown can recheck availability.
-            resumeAt=clock().getTime()+pauseMs;
-            pause.run(resumeAt);
-            return readingPaused;
-          }
-          return validReflection(kind,value)?value:null;
-        }).catch(()=>null)
+          if(value===readingPaused)pause();
+          const result=value===readingPaused||validReflection(kind,value)?value:null;
+          return {result,snapshot};
+        }).catch(()=>({result:null}))
         .finally(()=>{inFlight--});
       if(!oracle&&!cached)pending.set(key,task);
-      const result=await task;
+      const {result,snapshot:original}=await task;
       if(!result||result===readingPaused){
         if(pending.get(key)===task)pending.delete(key);
         if(result===readingPaused)return unavailable();
@@ -215,12 +204,14 @@ export function createPressReflection(origin, reflect, content, {
       }
       // A disconnected letter cannot be replayed because its text is never cached.
       if(oracle&&res.destroyed)return;
-      if(!save.run(address,scope,key,limit).changes)return send(429,null,'FREE_LIMIT',status());
-      return send(200,result,undefined,status());
+      if(ledger.blocked(address))return send(403,null,'BLOCKED');
+      const charged=ledger.charge(address,scope,key,limit,original);
+      if(!charged)return send(429,null,'FREE_LIMIT',status());
+      return send(200,result,undefined,status(),charged.ticket);
     }finally{
       if(!--reservation.count)active.delete(owner);
     }
   }
-  handle.close=()=>db?.close();
+  handle.regenerate=regenerate;
   return handle;
 }

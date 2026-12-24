@@ -108,7 +108,8 @@ function profileSettings(){
  return `<details class="profile-settings">
    <summary>${hasData?'이용 안내 및 데이터 관리':'무료 이용 안내'}</summary>
    <p>오늘의 운세는 하루 한 번, 신년운세는 연도별 한 번, 종합운세는 한 번, 고민 상담은 총 3회까지 무료예요.${online?' 같은 와이파이를 쓰면 무료 이용 횟수가 공유될 수 있어요.':''}</p>
-   ${hasData?`<p>상담 질문 원문은 저장하지 않아요. 프로필을 수정해도 이전 기록에는 당시 정보가 남아요.</p>
+   ${online?'<p>관리자가 같은 카드로 해석을 다시 요청할 수 있어요. 상담 질문을 포함한 원래 요청과 갱신한 해석은 서버에서 암호화해 최대 90일 보관해요. 기록 삭제는 이 브라우저에만 적용돼요.</p>':''}
+   ${hasData?`<p>프로필을 수정해도 이전 기록에는 당시 정보가 남아요.</p>
    <button type="button" id="clear-profile" onclick="clearData()">프로필과 기록 지우기</button>`:''}
  </details>`;
 }
@@ -158,7 +159,7 @@ function editProfile(next){
      <div class="profile-clock"><label for="birth-time">태어난 시간 <small>한국 시간</small></label>
        <label><input type="checkbox" id="time-unknown">모름</label></div>
      <input id="birth-time" type="time">
-     <p>${profileNotice()||(editing?'수정해도 이전에 본 운세는 그대로 남아요.':'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문 원문은 저장하지 않아요.')}</p>
+     <p>${profileNotice()||(editing?'수정해도 이전에 본 운세는 그대로 남아요.':'프로필과 운세 결과는 이 브라우저에 저장해요. 상담 질문은 브라우저 기록에 남지 않아요.')}</p>
      <div class="profile-actions">
        ${editing?'<button type="button" id="cancel-edit">취소</button>':''}
        <button class="register">${profileNotice()?'적용하기':editing?'변경사항 저장':'프로필 저장'}</button>

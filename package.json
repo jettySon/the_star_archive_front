@@ -15,6 +15,7 @@
     "verify": "npm run typecheck && node --check src/press/interior.js && node --check src/press/readings.js && node --check src/press/bridge.js && node --check server.mjs && npm test",
     "start": "node server.mjs",
     "start:gpt": "node scripts/start-gpt.mjs",
+    "setup:admin": "node scripts/setup-admin.mjs",
     "check:gpt": "node scripts/check-gpt.mjs",
     "typecheck": "tsc --noEmit"
   },

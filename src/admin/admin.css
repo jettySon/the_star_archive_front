@@ -1,0 +1,114 @@
+:root {
+  color-scheme:light;
+  --ink:#192e30; --deep:#123b3e; --red:#a13924; --line:#dad6c9; --sub:#635f55; --paper:#fffdf6;
+  background:#f4f0e7; color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,h3,p {margin:0}
+.wrap {width:min(1180px,92%);margin:auto}
+header {color:var(--paper);background:var(--deep);border-bottom:3px double #d6b87d}
+.bar,.bar a,.heading,#search,.line,.pager,dialog form {display:flex;align-items:center;gap:12px}
+.bar {height:68px}
+.bar a,h1,h2,h3 {font-family:"AppleMyungjo","Batang",serif;font-weight:700}
+.bar a {text-decoration:none;color:inherit;font-size:20px;letter-spacing:.08em}
+.stamp {border-left:1px solid #ffffff52;padding-left:14px;font-size:13px;color:#f0d7a9}
+#logout {color:inherit;margin-left:auto;border-color:#ffffff55}
+main {padding:42px 0 80px}
+button,input {font:inherit;font-size:14px;border-radius:6px;padding:9px 16px;color:inherit;border:1px solid #bcb9ad;background:transparent}
+input {min-width:0;background:#fffefb}
+button {font-weight:600;cursor:pointer;flex-shrink:0}
+button:disabled {opacity:.45;cursor:default}
+:focus-visible {outline:3px solid #bb7a30;outline-offset:3px}
+button:hover:enabled {background:#bca57024}
+button.primary {background:var(--deep);color:white;border-color:var(--deep)}
+button.primary:hover:enabled {background:#235759}
+button.danger {color:var(--red);border-color:#d7ab97}
+h1 {font-size:clamp(26px,4vw,34px);line-height:1.4;letter-spacing:-.04em}
+h2 {font-size:22px}
+h3 {font-size:18px;margin:26px 0 8px}
+.eyebrow {font:600 11px/2 Georgia,serif;letter-spacing:.2em;color:#88572a}
+.note,#gate>p:last-child,.empty {font-size:13px;color:var(--sub);margin-top:10px}
+.heading,.line {justify-content:space-between}
+#gate,.sheet,dialog {background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #4c3a1b06}
+#gate {max-width:430px;margin:5vh auto 0;text-align:center;padding:36px clamp(18px,4vw,44px)}
+#gate svg {width:78%;color:#977040;margin-bottom:10px}
+#login {display:grid;gap:10px;text-align:left;margin:28px 0 18px;font-weight:600}
+#login input,#login button {padding:13px}
+#notice:not(:empty) {position:sticky;top:12px;z-index:2;width:fit-content;max-width:100%;margin:14px auto;padding:10px 16px;color:#fff;background:var(--deep);border-radius:6px}
+#notice.error:not(:empty) {background:#8e311c}
+#search {margin-top:24px;padding:16px 22px;background:#e7e4d8;border-radius:9px;font-weight:600}
+#search input {flex:1;font-family:ui-monospace,monospace}
+.columns {display:grid;grid-template-columns:1.35fr 1fr;align-items:start;gap:20px;margin-top:28px}
+.sheet {min-width:0;padding:22px}
+.sheet:focus {outline:none}
+nav {display:flex;gap:24px;border-bottom:1px solid var(--line)}
+nav button {border:none;border-radius:0;padding:0 0 12px;color:var(--sub);border-bottom:3px solid transparent}
+nav button[aria-pressed=true] {color:var(--red);border-color:currentColor}
+.row {width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 8px;border:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:500}
+.row[aria-current=true] {background:#e7eee8;box-shadow:inset 3px 0 var(--deep)}
+.row time,.row small,.event time {font-size:12px;color:var(--sub)}
+.row :nth-child(even) {text-align:right}
+code {font:600 14px/1.65 ui-monospace,monospace}
+.badge {font-size:12px;font-weight:700;color:#286153}
+.badge.banned {color:var(--red)}
+.pager {justify-content:center;margin-top:18px;font-size:13px}
+.empty {text-align:center;padding:52px 10px}
+.empty b {display:block;font-size:16px;margin-bottom:8px;color:var(--ink)}
+#detail {scroll-margin-top:74px}
+#detail h2 {font:600 18px/1.5 ui-monospace,monospace}
+#detail .line {padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+#detail .line:first-child {padding-top:0}
+.line button,.pager button {padding:6px 11px;font-size:13px}
+.line span:first-child {flex:1}
+.event {display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;border-bottom:1px solid var(--line);padding:9px 0}
+.event time {flex-shrink:0}
+dialog {padding:25px;width:min(420px,94%);color:inherit}
+dialog::backdrop {background:#10252280}
+dialog p {white-space:pre-line;margin:18px 0}
+dialog form {justify-content:flex-end}
+@media(max-width:860px){
+  .columns {grid-template-columns:1fr}
+  main {padding-top:24px}
+  .sheet {padding:16px}
+  #search {gap:7px;padding:10px}
+  #search label {position:absolute;clip-path:inset(50%)}
+  #search input {width:0}
+  input,button {padding:9px 10px}
+  input {font-size:16px}
+  nav {gap:16px}
+  #detail .line {gap:7px}
+  .bar {height:58px}
+  .row {padding:11px 6px;gap:2px 6px}
+  .event {flex-wrap:wrap}
+  #gate {margin:2vh auto 0}
+}
+nav,.event,.period {flex-wrap:wrap}
+.history,.period {display:flex;align-items:center;gap:8px}
+.history {border-bottom:1px solid var(--line)}
+.history .row {border:none;min-width:0;flex:1}
+.history small,.event small {white-space:nowrap;color:var(--sub)}
+.regenerate,.period button {font-size:13px;padding:7px 10px}
+.regenerate {color:#884225;border-color:#c9a68d}
+.regenerate small {color:inherit}
+.period {margin:14px 0}
+.period button[aria-pressed=true] {background:var(--deep);color:white}
+.totals {display:flex;gap:12px;flex-wrap:wrap;padding:14px;border-radius:8px;background:#e8eee9}
+.totals div {flex:1 0 auto}
+.totals b {display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.totals small {color:#415451}
+#listing {scroll-margin-top:90px}
+.row.call {grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+.row .breakdown {grid-column:1/-1;text-align:left}
+#detail .line:has(+.event) {margin-top:24px}
+@media(max-width:520px){
+  nav {gap:10px;justify-content:space-between}
+  nav button {font-size:13px}
+  .history .row,.row.call {grid-template-columns:1fr}
+  .history .row :nth-child(even),.row.call :nth-child(even) {text-align:left}
+  .event {align-items:center}
+  .event time {margin-left:auto}
+  .regenerate {min-height:40px}
+}

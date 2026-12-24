@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>별도서관 · 관리자</title>
+  <link rel="icon" href="/press-assets/press/favicon.svg">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script defer src="/admin/admin.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a href="/"><img src="/press-assets/press/favicon.svg" alt="" width="30" height="30">별도서관</a>
+      <span class="stamp">관리자</span>
+      <button id="logout" hidden>로그아웃</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="gate">
+      <svg viewBox="0 0 280 108" width="280" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="M0 89H280M40 96H240M66 89a74 74 0 0 1 148 0M74 89a66 66 0 0 1 132 0M140 2v28M86 35l9 9M194 35l-9 9"/>
+        <path fill="currentColor" d="M138 40a21 21 0 1 0 24 26 22 22 0 0 1-24-26Zm20 2 3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM40 53l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm200 0 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+      </svg>
+      <p class="eyebrow">THE STAR ARCHIVE</p>
+      <h1>관리자 로그인</h1>
+      <form id="login" method="post" autocomplete="off">
+        <label for="key">관리자 키</label>
+        <input id="key" type="password" maxlength="128" autocomplete="off" required placeholder="관리자 키를 입력하세요">
+        <button class="primary">로그인</button>
+      </form>
+      <p>로그인 후 30분 동안 이용할 수 있습니다.</p>
+    </section>
+    <p id="notice" role="status"></p>
+    <section id="desk" hidden>
+      <div class="heading">
+        <div><p class="eyebrow">THE STAR ARCHIVE</p><h1>운세 이용 관리</h1></div>
+        <button id="refresh">↻ &nbsp;새로고침</button>
+      </div>
+      <form id="search" method="post" autocomplete="off">
+        <label for="ip">IP 조회</label>
+        <input id="ip" required maxlength="64" spellcheck="false" placeholder="IPv4 또는 IPv6 주소 입력">
+        <button class="primary">조회</button>
+      </form>
+      <p class="note">IP 원문은 저장하지 않습니다. 주소를 입력하면 같은 IP의 식별자와 이용 내역을 확인할 수 있습니다.</p>
+      <div class="columns">
+        <section class="sheet">
+          <nav aria-label="관리 목록">
+            <button data-tab="list" aria-pressed="true">IP 목록</button>
+            <button data-tab="blocked" aria-pressed="false">차단 목록</button>
+            <button data-tab="events" aria-pressed="false">전체 이력</button>
+            <button data-tab="calls" aria-pressed="false">API 사용량</button>
+          </nav>
+          <div id="listing"></div>
+          <p class="note">이용 및 관리 이력은 최근 90일만 표시합니다. 시각은 한국 시간 기준입니다.</p>
+        </section>
+        <section id="detail" class="sheet" tabindex="-1" aria-label="IP 상세 정보"></section>
+      </div>
+    </section>
+  </main>
+  <dialog aria-labelledby="title">
+    <h2 id="title"></h2><p id="explain"></p>
+    <form method="dialog"><button value="cancel" autofocus>취소</button><button id="confirm" value="yes"></button></form>
+  </dialog>
+</body>
+</html>
