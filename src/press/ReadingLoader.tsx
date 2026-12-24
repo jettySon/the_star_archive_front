@@ -54,7 +54,7 @@ export function ReadingLoader({asset,art,name,reversed,home,historyList,preview,
       </button>
       {preview&&<button className="day-date" onClick={preview}>전환 미리보기</button>}
       {historyList&&<button onClick={historyList}>읽은 기록</button>}
-      <button onClick={returnToSpread??home}>{returnToSpread?'카드 배열로 돌아가기':preview?'운세 보기':'표지로'} <PlateArrow/></button>
+      <button onClick={returnToSpread??home}>{returnToSpread?'카드 배열':preview?'운세 보기':'처음으로'} <PlateArrow/></button>
     </div>
     <div className="press-wait" role="status" aria-live="polite">
       <div className="press-orbit">

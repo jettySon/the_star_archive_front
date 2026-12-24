@@ -133,60 +133,62 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
             <i>{id.toUpperCase()}</i> {ko}</button>)}
         </div>:<button className="press-close" onClick={onBack}>닫기<i aria-hidden="true"/></button>}
       </div>
-      <div className="reader-stage">
-        <div className="reader-print">
-          {!night&&<div className="reader-picture">
-            {dial?<NatalDial asset={api.asset} index={sign?.id??null} time={time}/>:<img className="reader-etching" alt="" src={art('ex-libris.webp')}/>}
-            {dial?<div className="natal-inscription" aria-live="polite">
-              <NatalSeal index={sign?.id}/>
-              <div className="bookplate-copy" data-long={printed.length>6||undefined}>
-                <small lang="en">Ex Libris{sign&&'　·　'+signName(sign.id)}</small>
-                <div><strong>{printed?printed+'의 하늘':'탄생 천문판'}</strong>
-                  {sign&&<b key={sign.id}>{sign.label}</b>}
+      <div className="reader-scroll">
+        <div className="reader-stage">
+          <div className="reader-print">
+            {!night&&<div className="reader-picture">
+              {dial?<NatalDial asset={api.asset} index={sign?.id??null} time={time}/>:<img className="reader-etching" alt="" src={art('ex-libris.webp')}/>}
+              {dial?<div className="natal-inscription" aria-live="polite">
+                <NatalSeal index={sign?.id}/>
+                <div className="bookplate-copy" data-long={printed.length>6||undefined}>
+                  <small lang="en">Ex Libris{sign&&'　·　'+signName(sign.id)}</small>
+                  <div><strong>{printed?printed+'의 하늘':'탄생 천문판'}</strong>
+                    {sign&&<b key={sign.id}>{sign.label}</b>}
+                  </div>
+                  {valid&&<time>{valid.replaceAll('-',' . ')}{time&&'　/　'+time}</time>}
                 </div>
-                {valid&&<time>{valid.replaceAll('-',' . ')}{time&&'　/　'+time}</time>}
+              </div>:badge}
+            </div>}
+            <form className="reader-entry" onSubmit={submit} noValidate autoComplete="off">
+              {night&&badge}
+              <div className="reader-kicker" lang="en">{card?'Library Card':dial?'Tabula Natalis':'Observatorium'}</div>
+              {dial?<h1 id="reader-title" aria-label="나의 하늘." className="plate-title">
+                <img src={api.asset('titles/my.svg')} alt=""/>
+                <span><img src={api.asset('titles/heavens.svg')} alt=""/><i aria-hidden="true"/></span>
+              </h1>:<h1 id="reader-title">나의 하늘<span>.</span></h1>}
+              <div className="reader-intro">{document.body.dataset.gpt==='enabled'?'출생 정보는 이 기기에 두고, 계산한 천체 위치만 외부로 보내요.':card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
+              <div className="reader-lines">
+                <label><span>{dial&&<i aria-hidden="true">I</i>}이름</span>
+                  <input id="reader-who" aria-describedby="reader-hint" required maxLength={12} placeholder="별명도 좋아요" value={who}
+                    onChange={e=>{setWho(e.target.value);setIssue('')}} aria-invalid={issue==='who'}/></label>
+                <div className="reader-clock">
+                  <label htmlFor="reader-birth"><span>{dial&&<i aria-hidden="true">II</i>}생년월일</span></label>
+                  <RegisterParts kind="birth" value={birth} invalid={issue==='birth'} onEditing={setEditing}
+                    onChange={v=>{setBirth(v);setIssue('')}}/>
+                  <PickerIcon asset={api.asset} kind="birth" onOpen={()=>setPicker('birth')}/>
+                </div>
+                <div className="reader-clock">
+                  <label htmlFor="reader-clock"><span>{dial&&<i aria-hidden="true">III</i>}태어난 시간</span></label>
+                  <RegisterParts kind="clock" value={clock} invalid={issue==='clock'} disabled={unknown} onEditing={setEditing}
+                    onChange={v=>{setClock(v);setIssue('')}}/>
+                  <PickerIcon asset={api.asset} kind="clock" disabled={unknown} onOpen={()=>setPicker('clock')}/>
+                  <label className="reader-unsure"><input type="checkbox" checked={unknown}
+                    onChange={e=>{setUnknown(e.target.checked);setIssue('')}}/>모름</label>
+                </div>
               </div>
-            </div>:badge}
-          </div>}
-          <form className="reader-entry" onSubmit={submit} noValidate autoComplete="off">
-            {night&&badge}
-            <div className="reader-kicker" lang="en">{card?'Library Card':dial?'Tabula Natalis':'Observatorium'}</div>
-            {dial?<h1 id="reader-title" aria-label="나의 하늘." className="plate-title">
-              <img src={api.asset('titles/my.svg')} alt=""/>
-              <span><img src={api.asset('titles/heavens.svg')} alt=""/><i aria-hidden="true"/></span>
-            </h1>:<h1 id="reader-title">나의 하늘<span>.</span></h1>}
-            <div className="reader-intro">{document.body.dataset.gpt==='enabled'?'출생 정보는 이 기기에 두고, 계산한 천체 위치만 외부로 보내요.':card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
-            <div className="reader-lines">
-              <label><span>{dial&&<i aria-hidden="true">I</i>}이름</span>
-                <input id="reader-who" aria-describedby="reader-hint" required maxLength={12} placeholder="별명도 좋아요" value={who}
-                  onChange={e=>{setWho(e.target.value);setIssue('')}} aria-invalid={issue==='who'}/></label>
-              <div className="reader-clock">
-                <label htmlFor="reader-birth"><span>{dial&&<i aria-hidden="true">II</i>}생년월일</span></label>
-                <RegisterParts kind="birth" value={birth} invalid={issue==='birth'} onEditing={setEditing}
-                  onChange={v=>{setBirth(v);setIssue('')}}/>
-                <PickerIcon asset={api.asset} kind="birth" onOpen={()=>setPicker('birth')}/>
-              </div>
-              <div className="reader-clock">
-                <label htmlFor="reader-clock"><span>{dial&&<i aria-hidden="true">III</i>}태어난 시간</span></label>
-                <RegisterParts kind="clock" value={clock} invalid={issue==='clock'} disabled={unknown} onEditing={setEditing}
-                  onChange={v=>{setClock(v);setIssue('')}}/>
-                <PickerIcon asset={api.asset} kind="clock" disabled={unknown} onOpen={()=>setPicker('clock')}/>
-                <label className="reader-unsure"><input type="checkbox" checked={unknown}
-                  onChange={e=>{setUnknown(e.target.checked);setIssue('')}}/>모름</label>
-              </div>
-            </div>
-            <div className="reader-hint" id="reader-hint" role="status" data-invalid={!!issue}>{error||(dial?guidance:'생일을 기준으로 별자리를 추정해요.')}</div>
-            {dial?<NatalAction asset={api.asset}/>:<button type="submit" className="reader-submit">
-              <span>{card?'열람증 발급하기':'천문대 들어가기'}</span>
-              <img alt="" src={night?art('moon-seal.webp'):api.asset('arrow.svg')}/>
-            </button>}
-          </form>
+              <div className="reader-hint" id="reader-hint" role="status" data-invalid={!!issue}>{error||(dial?guidance:'생일을 기준으로 별자리를 추정해요.')}</div>
+              {dial?<NatalAction asset={api.asset}/>:<button type="submit" className="reader-submit">
+                <span>{card?'열람증 발급하기':'천문대 들어가기'}</span>
+                <img alt="" src={night?art('moon-seal.webp'):api.asset('arrow.svg')}/>
+              </button>}
+            </form>
+          </div>
         </div>
-      </div>
-      <div className="reader-base">
-        {compare?<button onClick={onBack}><img src={api.asset('arrow.svg')} alt=""/>표지로</button>:
-          <i>{edition}　/　Ⅰ　·　탄생 기록</i>}
-        <span>{api.profileNotice()||'운세를 읽으면 이 브라우저에 프로필과 결과가 저장돼요.'}</span>
+        <div className="reader-base">
+          {compare?<button onClick={onBack}><img src={api.asset('arrow.svg')} alt=""/>처음으로</button>:
+            <i>{edition}　/　Ⅰ　·　탄생 기록</i>}
+          <span>{api.profileNotice()||'운세를 읽으면 이 브라우저에 프로필과 결과가 저장돼요.'}</span>
+        </div>
       </div>
     </div>
     {picker&&<ReaderPicker kind={picker} today={today} value={picker==='birth'?valid:time}

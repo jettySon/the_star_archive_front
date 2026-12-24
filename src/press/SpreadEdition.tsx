@@ -191,7 +191,7 @@ export function SpreadEdition(props:Props){
         <button aria-label="별도서관 홈" onClick={home}><img src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/></button>
         <div>{title}{annual&&(arranged?<span>{year}년</span>:<select value={year} aria-label="운세 연도" onChange={e=>setYear(Number(e.target.value))}>
           {[currentYear,currentYear+1].map(y=><option key={y} value={y} disabled={usedYears.includes(y)}>{y}년{usedYears.includes(y)?' · 열람함':''}</option>)}</select>)}</div>
-        <button data-previous onClick={arranged&&!oracle?window.press.backFromReading:back}><PlateArrow/>{oracle?props.backLabel:arranged?'뒤로':'천문관'}</button>
+        <button data-previous onClick={arranged&&!oracle?window.press.backFromReading:back}><PlateArrow/>{oracle?props.backLabel:arranged?(window.press.fromArchive()?'읽은 기록':'처음으로'):'천문관'}</button>
       </div>
       {oracle&&arranged?<OracleReveal labels={labels} picks={slots as number[]} reversed={reversed} plate={plate}
         source={sourceCards.current} read={()=>enterReading(()=>{
@@ -254,13 +254,11 @@ export function SpreadEdition(props:Props){
         <span role="status">{annual?'열두 달의 궤도를 펼치는 중':'일곱 별을 잇는 중'}</span>
         <button ref={skip} onClick={()=>setPlaying(false)}>건너뛰기<PlateArrow/></button>
       </div>}
-      {ready&&!playing&&<div className="sp-controls sp-finish">
-        {open&&!preview?<button onClick={home}>홈으로</button>:
-          <button onClick={reset}><ShuffleMark/>{open?'다시 고르기':'처음부터'}</button>}
+      {ready&&!playing&&<div className="sp-controls sp-finish" data-report={open&&!preview}>
+        {(!open||preview)&&<button onClick={reset}><ShuffleMark/>{open?'다시 고르기':'처음부터'}</button>}
         <button ref={action} className="constellation-action constellation-action--primary" onClick={open?()=>goToReading('rp-start'):turn}>
           {oracle?'세 장 펼치기':open?'리포트 읽기':'별자리 펼치기'}<i/><PlateArrow/>
         </button>
-        {open&&<button onClick={()=>window.print()}>인쇄 · PDF</button>}
       </div>}
       </>}
     </div>

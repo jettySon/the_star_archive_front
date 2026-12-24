@@ -212,7 +212,6 @@ export const spreadStyles=String.raw`
 }
 @media(max-height:710px) and (max-aspect-ratio:6/5){
   .sp-page[data-expanded=true] .sp-leaf{min-height:560px}
-  .sp-page[data-open=true] .sp-leaf{min-height:600px}
   .sp-page[data-expanded=true] .sp-progress,.sp-page[data-expanded=true][data-kind=life] .sp-progress{top:70%}
   .sp-controls{bottom:1.55%}
   .sp-progress{gap:.15em}
@@ -221,6 +220,28 @@ export const spreadStyles=String.raw`
   .sp-page[data-expanded=true] .sp-synthesis,.sp-page[data-expanded=true][data-kind=life] .sp-synthesis{top:71%}
   .sp-page[data-expanded=true][data-kind=life] .sp-wheel{width:min(91vw,50cqh);top:38%}
   .sp-page .sp-finish .constellation-action{bottom:95%}
+}
+.sp-page[data-committed=true] .sp-leaf{min-height:320px}
+.sp-page .sp-finish[data-report=true]{
+  display:flex;justify-content:center;bottom:max(4%,calc(14px + env(safe-area-inset-bottom)))
+}
+.sp-page .sp-finish[data-report=true] .constellation-action{
+  position:relative;inset:auto;translate:none;min-height:52px;width:min(100%,270px);justify-content:center;
+  background:linear-gradient(#fff0ce,#ecc895);color:#311e12;border:1px solid #ffedc6;
+  box-shadow:inset 0 0 0 3px #fae2b9,inset 0 0 0 4px #98683991,0 4px 16px #020b11a6;
+  font:700 17px/1.4 var(--kr);letter-spacing:.02em
+}
+.sp-page .sp-finish[data-report=true] button svg{color:inherit}
+.sp-finish[data-report=true] button:enabled:hover{filter:brightness(1.07)}
+.sp-finish[data-report=true] button:active{scale:.98}
+.sp-finish[data-report=true] button:focus-visible{outline:2px solid #ffedc6;outline-offset:4px}
+@media screen and (max-height:580px) and (min-aspect-ratio:6/5){
+  .sp-page[data-committed=true] .sp-heading{display:none}
+  .sp-page[data-committed=true] .sp-mast{top:2%;height:44px}
+  .sp-page[data-committed=true] .sp-wheel{left:27%;top:55%;width:min(42cqw,65cqh)}
+  .sp-page[data-committed=true][data-kind=life] .sp-wheel{top:59%;width:min(45cqw,68cqh)}
+  .sp-page[data-committed=true][data-expanded=true] .sp-synthesis{left:52%;width:42%;top:43%;text-align:center}
+  .sp-page .sp-finish[data-report=true]{left:52%;right:6%;bottom:18%}
 }
 @media print{
   body.sky:has(.rp){background:#fff;color:#20180e;overflow:visible}

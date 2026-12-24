@@ -361,7 +361,7 @@ function waitingLetter(r){
     <img class="reading-shore" src="${asset('press/night-shore.webp')}" alt="">
     <div class="day-head">
       <button data-home aria-label="별도서관 홈"><img src="${asset('press/observatory-wide-light.svg')}" alt="My Star Archive"></button>
-      <button data-back data-action="back">${archiveOrigin?'목록으로':'뒤로'}</button>
+      <button data-back data-action="back">${archiveOrigin?'읽은 기록':'처음으로'}</button>
     </div>
     <div class="press-wait" role="status" aria-live="polite">
       <div class="letter-scene" aria-hidden="true">
@@ -439,10 +439,10 @@ function renderReading(r,question=''){
   entry=r;
   const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
     cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
-  printPage(`<div class="letter-nav"><button data-action="back">${archiveOrigin?'목록으로':'뒤로'}</button></div>
+  printPage(`<div class="letter-nav"><button data-action="back">${archiveOrigin?'읽은 기록':'처음으로'}</button></div>
     <div class="report kind3" id="letter-copy"></div>
     <div class="report-actions" role="group" aria-label="고민상담 결과 메뉴">
-      <button data-action="cover" id="returnEdition">표지로</button>
+      <button data-action="cover" id="returnEdition">처음으로</button>
       <button data-action="records" id="records" aria-haspopup="dialog">읽은 기록</button>
       <button data-action="print" id="printReport">인쇄 · PDF</button>
     </div>`);

@@ -63,7 +63,7 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
         <img className="night-logo" src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/>
         <img className="rp-brand" src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
       </button>
-      <button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'목록으로':'뒤로'}</button>
+      <button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'읽은 기록':'처음으로'}</button>
       <div className="night-subject">{current?items[current][1]:subject}</div>
       <button className="rp-return" onClick={()=>{close();onReturn(settledCard.current)}}><svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 23V2M1 10Q6 7 7 1Q8 7 13 10"/></svg>카드 배열</button>
       <details ref={menu}
@@ -142,7 +142,7 @@ export function ReadingReport({at,unfolding,chart,example=false,preview:isPrevie
         <img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
       </button>
       {status}
-      <button className="plain" onClick={()=>onReturn(0)}>카드 배열로 돌아가기</button>
+      <button className="plain" onClick={()=>onReturn(0)}>카드 배열</button>
       {rows.map(row=><article className="rp-entry rp-block" key={row.id}>
         <div className="rp-art">{face(row.i)}</div>
         <div className="rp-copy"><h3>{row.label}<span>{row.name} · {directionLabel(row.reversed)}</span></h3>
@@ -241,7 +241,7 @@ export function ReadingReport({at,unfolding,chart,example=false,preview:isPrevie
         <p>{generated.letter}</p>
         <img src={asset('press/quill.webp')} alt=""/>
         <div className="rp-save report-actions" role="group" aria-label="운세 결과 메뉴">
-          <button data-action="cover" onClick={window.press.returnToCover}>표지로</button>
+          <button data-action="cover" onClick={window.press.returnToCover}>처음으로</button>
           <button data-action="records" onClick={window.press.historyList} aria-haspopup="dialog">읽은 기록</button>
           <button data-action="print" onClick={()=>window.print()}>인쇄 · PDF</button>
           <button data-action="save" onClick={download}>표지 저장</button>

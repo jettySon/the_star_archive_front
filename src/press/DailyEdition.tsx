@@ -129,7 +129,7 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
       <button onClick={home} aria-label="별도서관 홈"><img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/></button>
       <h1 lang="en" aria-label="The Daily"><DailyMark/></h1>
       <div>{previewLoading&&<button onClick={()=>setStatus('loading')}>다시 보기</button>}{!record.example&&!window.press.fromArchive()&&<button aria-label="읽은 기록" onClick={window.press.historyList}><span>읽은 기록</span>
-        <svg viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor"><path d="M4 2H20V25L12 20L4 25Z"/><path d="M12 6L13 10L17 11L13 12L12 16L11 12L7 11L11 10Z" fill="currentColor"/></svg></button>}{!previewLoading&&<button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'목록으로':'뒤로'}</button>}</div>
+        <svg viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor"><path d="M4 2H20V25L12 20L4 25Z"/><path d="M12 6L13 10L17 11L13 12L12 16L11 12L7 11L11 10Z" fill="currentColor"/></svg></button>}{!previewLoading&&<button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'읽은 기록':'처음으로'}</button>}</div>
     </div>
     <div className="day-date"><time dateTime={record.day}>{record.day.replaceAll('-',' . ')}<span>　{weekday}</span></time>
       <span>오늘의 운세</span>
@@ -179,7 +179,7 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
     {copy&&<div className="day-end">
       <span>별도서관 운세 해석 시스템　·　천체 위치는 근삿값이에요.</span>
       <div className="report-actions" role="group" aria-label="오늘의 운세 결과 메뉴">
-        <button data-action="cover" onClick={home}>표지로</button>
+        <button data-action="cover" onClick={home}>처음으로</button>
         <button data-action="records" onClick={window.press.historyList} aria-haspopup="dialog">읽은 기록</button>
         <button data-action="print" disabled={pending} onClick={()=>window.print()}>인쇄 · PDF</button>
         <button data-action="save" disabled={pending||saving} onClick={()=>prepare(format)} aria-haspopup="dialog">{saving?'준비 중':'이미지 저장'}</button>

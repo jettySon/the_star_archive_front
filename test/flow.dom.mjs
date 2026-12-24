@@ -457,7 +457,10 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     assert.match(repeat.find('#admit').textContent,/다시 읽기/);
     repeat.find('#admit').click();
     assert.equal((await repeat.wait('.rp-dock img')).src,image);
-    assert.equal(repeat.find('.sp-finish button').textContent,'홈으로');
+    assert.equal(repeat.doc.querySelectorAll('.sp-finish button').length,1);
+    assert.match(repeat.find('.sp-finish button').textContent,/리포트 읽기/);
+    assert.equal(repeat.find('.sp-mast [data-previous]').textContent.trim(),'처음으로');
+    assert.equal(repeat.find('.rp-save [data-action=print]').textContent,'인쇄 · PDF');
     if(kind==='life')assert.equal((await repeat.wait('#rp-cross h4')).textContent,'재물운 × 인간관계운');
     assert.equal(repeat.calls.length,0);
     if(kind==='annual'){
@@ -913,7 +916,8 @@ test('a report returns to the active archive filter and then to the original cov
   const row=find('#archive-list [data-at]');
   const selected=row.dataset.at;
   row.click();
-  await wait('.letter-nav [data-action=back]');
+  assert.equal((await wait('.letter-nav [data-action=back]')).textContent,'읽은 기록');
+  assert.equal(find('#returnEdition').textContent,'처음으로');
   assert.deepEqual(Array.from(doc.querySelectorAll('.report-actions button'),el=>el.dataset.action),['cover','records','print']);
   find('.letter-nav button').click();
   await wait('#modal[open] '+filter+'[aria-pressed=true]');
@@ -952,6 +956,7 @@ test('nested archives retain the original report, filter and forward path withou
   await wait('#modal[open] '+filter(0)+'[aria-pressed=true]');
   w.history.forward();
   await wait('.day-paper');
+  assert.equal(find('.day-head [data-action=back]').textContent,'읽은 기록');
   find('.day-head [data-action=back]').click();
   await wait(row);
   find('#modal .close').click();

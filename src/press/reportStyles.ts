@@ -30,11 +30,6 @@ export const reportStyles=String.raw`
 .rp-bar [data-action=back]{display:flex;align-items:center;gap:6px;justify-self:start;min-height:44px;white-space:nowrap}
 .rp-bar details{justify-self:end}
 .rp-bar details[open] summary :is(span,path):first-child,.rp-bar details:not([open]) summary :is(span:nth-child(2),path:last-child){display:none}
-@media(max-width:580px){
-  .rp-bar .rp-home{width:44px;display:flex;align-items:center;overflow:hidden}
-  .rp-bar .rp-home img{width:215px;flex:none;max-width:none}
-  .rp-bar [data-action=back]{font-size:14px}
-}
 .rp-bar summary,.rp .rp-return{display:flex;align-items:center;gap:12px;min-height:44px;font:inherit;letter-spacing:.035em;justify-self:start}
 .rp-index{position:absolute;right:0;top:100%;width:min(520px,100%);background:#f9f0dc;padding:24px 28px;max-height:calc(95svh - var(--bar));overflow:auto;
   border:1px solid var(--rule);box-shadow:0 14px 44px #3e231429;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
@@ -134,8 +129,12 @@ export const reportStyles=String.raw`
 @media(max-width:760px){
   .rp{--bar:56px;font-size:16px;line-height:1.82}
   .rp-sheet{width:88%}
-  .rp-bar>div{width:91%;column-gap:1.1em}
-  .rp-bar img{width:clamp(118px,33vw,168px)}
+  .rp-bar>div{width:92%;grid-template-columns:1fr auto 44px;column-gap:clamp(12px,4vw,24px)}
+  .rp-bar .rp-home{display:none}
+  .rp-bar [data-action=back]{font-size:15px}
+  .rp-bar summary{width:44px;justify-content:center}
+  .rp-bar summary svg{width:21px;height:18px}
+  .rp-bar summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .rp .rp-core{grid-template-columns:33% minmax(0,1fr);column-gap:8%;grid-template-rows:auto auto;padding:clamp(76px,12vh,114px) 0 54px}
   .rp-plate{padding:0;grid-row:1;align-self:center}
   .rp-dock{width:min(62%,122px)}
@@ -180,8 +179,6 @@ export const reportStyles=String.raw`
   .rp-tokens{font-size:14px}
 }
 @media(max-width:390px){
-  .rp-bar img{width:32vw}
-  .rp-bar summary,.rp .rp-return{font-size:13px}
   .rp-index{width:100%}
   .sp-page .rp-index button{font-size:13px}
 }

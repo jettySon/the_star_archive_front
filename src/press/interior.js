@@ -153,7 +153,7 @@ function profile(next=page,justSaved=false){
 function editProfile(next){
  const editing=!!state.date;
  dialog(`<div class="registry"><img src="${asset('press/orbit.webp')}" alt=""><div><small>MY STAR ARCHIVE</small><h2 id="person-title">${editing?'프로필 수정':'나의 하늘'}</h2></div></div>
-   <form id="person" autocomplete="off">
+   <div class="profile-scroll"><form id="person" autocomplete="off">
      <label>이름<input id="nickname" required maxlength="12" placeholder="별명도 좋아요"></label>
      <label>생년월일<input id="birth" type="date" required min="1900-01-01" max="${day()}"></label>
      <div class="profile-clock"><label for="birth-time">태어난 시간 <small>한국 시간</small></label>
@@ -164,7 +164,7 @@ function editProfile(next){
        ${editing?'<button type="button" id="cancel-edit">취소</button>':''}
        <button class="register">${profileNotice()?'적용하기':editing?'변경사항 저장':'프로필 저장'}</button>
      </div>
-   </form>`+(!editing?profileSettings():''),'person-title');
+   </form>`+(!editing?profileSettings():'')+'</div>','person-title');
  $('nickname').value=state.name;
  $('birth').value=state.date;
  const clock=$('birth-time'), unknown=$('time-unknown');
