@@ -13,7 +13,7 @@ function terminator({angle,light}) {
 // The existing reading pages return here after closing a report or editing the profile.
 function refreshCover(){ window.dispatchEvent(new Event('press:home')); }
 function selectEdition(n){
-  archiveOrigin=undefined;
+  archiveOrigin=undefined;returnPosition=undefined;entry=undefined;
   edition=idx(n,4);
   if(location.hash || edition)history.replaceState(history.state,'','#'+editionIds[edition]);
   app.replaceChildren();
@@ -41,7 +41,7 @@ function snapshot(){
 }
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
-window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,backFromReading,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
+window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,backFromReading,fromArchive:()=>!!archiveOrigin,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
   spreadRecord:at=>state.log.find(r=>r.spread?.at===at),
   signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
   readerTime:()=>state.readerTime||'',
@@ -101,11 +101,19 @@ window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,ba
     const saved=profileReading(edition,record.year);
     if(saved){openRecord(saved);return false}
     if(usedOnIP(edition,record.year)){showUsageLimit();return false}
-    recordReading({name:state.name,date:state.date,time:state.readerTime,kind:edition,
-      day:day(),year:record.year,spread:record});
+    entry={name:state.name,date:state.date,time:state.readerTime,kind:edition,
+      day:day(),year:record.year,spread:record};
+    recordReading(entry);
     return true;
   },
   sync:()=>selectEdition(editionFromLocation())};
+
+function readingDepth(){
+  if(page==='home')return 0;
+  if(archiveOrigin)return archiveOrigin.depth+1;
+  const deck=document.querySelector('[data-deck="active"]');
+  return page==='sky'&&deck&&!deck.querySelector('[data-committed="true"]')?2:1;
+}
 
 // The URL identifies a cover. Browser entries above it represent dismissible
 // screens only. Never serialize a profile, a question or a draw into history.
@@ -116,26 +124,59 @@ function installNavigation(){
   history.replaceState(mark(),'');
   history.scrollRestoration='manual';
 
-  function layers(){
-    const deck=document.querySelector('[data-deck="active"]');
-    const picking=page==='sky'&&deck&&!deck.querySelector('[data-committed="true"]');
-    const screens=page==='home'?0:archiveOrigin?2+Number(archiveOrigin.fromProfile):picking?2:1;
-    return screens+document.querySelectorAll('dialog[open],.rp-bar details[open]').length+
-      Number(!!document.querySelector('#modal[open] :is(#archive-back,#cancel-edit)'));
+  // Only the numeric depth goes into browser history. A new branch discards
+  // forward destinations and clearing a profile invalidates the entire trail.
+  const trail=[];
+  window.addEventListener('press:clear',()=>{trail.length=0;archiveOrigin=undefined});
+  const topDialog=()=>Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+  function destination(){
+    const modal=topDialog();
+    if(modal===box){
+      if($('archive-list'))return {archive:archivePosition()};
+      if($('cancel-edit'))return {control:'#edit-profile'};
+      if(box.querySelector('.profile-card,#person'))return {control:page==='home'?'#personal':'#user'};
+    }
+    if(modal){
+      const controls={'directory':'#contents','obs-guide':'.obs-help','day-export':'.day-end [data-action=save]'};
+      if(modal.matches('.reader'))return {reader:true};
+      if(modal.matches('.natal-picker'))return {control:modal.getAttribute('aria-label').includes('생년')?'.picker-open':'.picker-open[aria-label="태어난 시간 선택"]'};
+      return {control:controls[modal.id]||controls[modal.className]};
+    }
+    if(document.querySelector('.rp-bar details[open]'))return {control:'.rp-bar summary'};
+    const report=reportPosition();
+    if(report)return {report};
+    if(page==='sky')return document.querySelector('[data-deck="active"]')?{control:'.obs-next'}:{sky:edition};
+  }
+  function forward(target){
+    if(!target)return;
+    if(target.archive)showArchive(target.archive);
+    else if(target.report)restoreReport(target.report);
+    else if(target.sky!==undefined)window.press.sky(target.sky);
+    else if(target.reader)window.dispatchEvent(new Event('press:reader'));
+    else if(target.control)document.querySelector(target.control)?.click();
   }
   function reconcile(){
     if(travelling)return;
-    const count=layers();
+    const count=readingDepth()+document.querySelectorAll('dialog[open],.rp-bar details[open]').length+
+      Number(!!document.querySelector('#modal[open] :is(#archive-back,#cancel-edit)'));
     if(count<depth){
       travelling=true;
       history.go(count-depth);
-    }else while(depth<count){
+      return;
+    }
+    if(depth<count)trail.length=depth+1;
+    while(depth<count){
       depth++;
       history.pushState(mark(),'');
     }
+    if(count)trail[count]=destination();
   }
+  // Save the final scroll position before a click can replace the old view.
+  document.addEventListener('click',()=>{
+    if(depth&&!travelling)trail[depth]=destination();
+  },true);
   function back(){
-    const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+    const dialog=topDialog();
     if(dialog){
       const parent=dialog.querySelector('#archive-back,#cancel-edit');
       if(parent)parent.click();
@@ -155,9 +196,12 @@ function installNavigation(){
       return;
     }
     const retreat=!travelling&&event.state.depth<depth;
+    const advance=!travelling&&event.state.depth>depth;
+    if(retreat)trail[depth]=destination();
     depth=event.state.depth;
     travelling=false;
     if(retreat)back();
+    if(advance)forward(trail[depth]);
     // The in-page destination can be a different edition from the old entry.
     if(location.hash||edition)history.replaceState(mark(),'','#'+editionIds[edition]);
     setTimeout(reconcile,0);

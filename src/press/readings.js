@@ -112,6 +112,9 @@ function archiveRow(r){
 }
 
 function historyList(){
+  showArchive(page==='home'?undefined:archiveOrigin);
+}
+function showArchive(position){
   const fromProfile=box.open&&!!box.querySelector('.profile-card');
   syncReadings();
   const back=fromProfile?`<button id="archive-back">${svg(20,20,path('M13 4L7 10L13 16'))}나의 열람증</button>`:
@@ -159,6 +162,12 @@ function historyList(){
     else renderArchive();
   };
   renderArchive();
+  if(position&&state.log.length){
+    filters.querySelector('[data-kind="'+position.kind+'"]').click();
+    const list=$('archive-list');
+    list.scrollTop=position.scroll;
+    list.querySelector('[data-at="'+position.at+'"]')?.focus({preventScroll:true});
+  }
 }
 function renderArchive(preserve=false){
   const list=$('archive-list');
@@ -197,30 +206,72 @@ function renderArchive(preserve=false){
   list.scrollTop=scroll;
   if(focused)(list.querySelector('[data-at="'+focused+'"]')??filters.querySelector('[aria-pressed=true]')).focus({preventScroll:true});
 }
-// Only keep the list position for this reading, in memory.
-let archiveOrigin;
+// The in-memory trail holds positions and record keys, never the question or a profile.
+let archiveOrigin,returnPosition;
+function archivePosition(){
+  const list=$('archive-list');
+  return {
+    fromProfile:!!$('archive-back'),scroll:list.scrollTop,
+    kind:box.querySelector('.archive-filters [aria-pressed=true]').dataset.kind,
+    at:document.activeElement?.dataset.at
+  };
+}
+function reportPosition(){
+  if(!entry||page==='home'||(page==='sky'&&!entry.spread))return;
+  const sheet=document.querySelector('.sp-page')||document.scrollingElement;
+  const details=document.querySelectorAll('.pages details,.day-paper details,.rp-sheet details');
+  return {at:recordTime(entry),origin:archiveOrigin,top:sheet?.scrollTop??scrollY,
+    end:sheet&&sheet.scrollHeight-sheet.clientHeight-sheet.scrollTop<8,
+    expanded:Array.from(details,d=>d.open)};
+}
+function restoreReport(position){
+  const r=state.log.find(item=>recordTime(item)===position.at);
+  // Traversal must never silently retry a failed or discarded paid request.
+  if(!r||(!r.draw&&!r.gpt&&!r.example&&!pendingReadings.has(r)&&document.body.dataset.gpt==='enabled'))return false;
+  presentRecord(r,position.origin);
+  returnPosition=position;
+  // Letters render synchronously. React reports first mount their spread and
+  // focus the cover, so restore those after the child layout effects have run.
+  if(r.draw)restorePosition();
+  return true;
+}
+function restorePosition(){
+  if(!returnPosition||!entry||recordTime(entry)!==returnPosition.at)return;
+  const position=returnPosition;
+  returnPosition=undefined;
+  const details=document.querySelectorAll('.pages details,.day-paper details,.rp-sheet details');
+  details.forEach((d,i)=>{d.open=!!position.expanded[i]});
+  const sheet=entry.spread?document.querySelector('.sp-page'):document.scrollingElement;
+  if(sheet)sheet.scrollTop=position.end?sheet.scrollHeight:position.top;
+}
+window.addEventListener('press:render',restorePosition);
 function backFromReading(){
   const origin=archiveOrigin;
-  selectEdition(origin?.edition??edition);
   if(!origin){
+    selectEdition(edition);
     requestAnimationFrame(()=>$('admit')?.focus({preventScroll:true}));
     return;
   }
+  if(!origin.previous||!restoreReport(origin.previous))selectEdition(origin.edition);
   if(origin.fromProfile)profile();
-  historyList();
-  box.querySelector('.archive-filters [data-kind="'+origin.kind+'"]').click();
-  const list=$('archive-list');
-  list.scrollTop=origin.scroll;
-  list.querySelector('[data-at="'+origin.at+'"]')?.focus({preventScroll:true});
+  showArchive(origin);
 }
 function openRecord(record){
-  const origin=box.open&&$('archive-list')?{
-    edition,fromProfile:!!$('archive-back'),scroll:$('archive-list').scrollTop,at:recordTime(record),
-    kind:box.querySelector('.archive-filters [aria-pressed=true]').dataset.kind
-  }:undefined;
+  const fromList=box.open&&$('archive-list');
+  if(fromList&&page!=='home'&&entry===record){
+    box.close();
+    // Reopening a completed letter from history must omit the original question.
+    if(record.kind===3&&record.gpt&&$('letter-copy')?.querySelector('blockquote'))renderReading(record);
+    return;
+  }
+  const origin=fromList?{...archivePosition(),edition,at:recordTime(record),
+    previous:reportPosition(),depth:readingDepth()+1+Number(!!$('archive-back'))}:undefined;
+  presentRecord(record,origin);
+}
+function presentRecord(record,origin){
   box.close();
+  selectEdition(record.kind||0);
   entry=record;
-  selectEdition(entry.kind||0);
   archiveOrigin=origin;
   if(entry.spread){
     show('sky',{...entry.spread,reader:entry.name,birth:entry.date,time:entry.time||''});
@@ -258,7 +309,7 @@ function waitingLetter(r){
     <img class="reading-shore" src="${asset('press/night-shore.webp')}" alt="">
     <div class="day-head">
       <button data-home aria-label="별도서관 홈"><img src="${asset('press/observatory-wide-light.svg')}" alt="My Star Archive"></button>
-      <button data-back data-action="back">뒤로</button>
+      <button data-back data-action="back">${archiveOrigin?'목록으로':'뒤로'}</button>
     </div>
     <div class="press-wait" role="status" aria-live="polite">
       <div class="letter-scene" aria-hidden="true">
@@ -333,9 +384,10 @@ function letterText(r,question,gpt){
 }
 
 function renderReading(r,question=''){
+  entry=r;
   const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
     cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
-  printPage(`<div class="letter-nav"><button data-action="back">뒤로</button></div>
+  printPage(`<div class="letter-nav"><button data-action="back">${archiveOrigin?'목록으로':'뒤로'}</button></div>
     <div class="report kind3" id="letter-copy"></div>
     <div class="report-actions" role="group" aria-label="고민상담 결과 메뉴">
       <button data-action="cover" id="returnEdition">표지로</button>

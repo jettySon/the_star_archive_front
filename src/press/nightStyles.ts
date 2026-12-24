@@ -114,8 +114,11 @@ export const nightStyles=String.raw`
   .night-seat{top:32.8%}
   .night-title{top:52%}
 }
-@media(max-width:760px){
+@media(max-width:1000px){
   .night-subject{display:none}
+  .rp-bar>div{column-gap:clamp(12px,2vw,20px)}
+}
+@media(max-width:760px){
   .night-imprint .night-kind{display:inline;font:400 1em var(--kr);margin-left:.6em;letter-spacing:.06em}
   .night-imprint span:first-child{margin:0 .95em}
 }

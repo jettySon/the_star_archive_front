@@ -63,7 +63,7 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
         <img className="night-logo" src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/>
         <img className="rp-brand" src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
       </button>
-      <button data-action="back" onClick={window.press.backFromReading}>뒤로</button>
+      <button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'목록으로':'뒤로'}</button>
       <div className="night-subject">{current?items[current][1]:subject}</div>
       <button className="rp-return" onClick={()=>{close();onReturn(settledCard.current)}}><svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 23V2M1 10Q6 7 7 1Q8 7 13 10"/></svg>카드 배열</button>
       <details ref={menu}

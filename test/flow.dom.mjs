@@ -836,3 +836,51 @@ test('a report returns to the active archive filter and then to the original cov
   assert.equal(w.location.hash,'#daily');
   assert.equal(calls.length,0);
 });
+
+test('nested archives retain the original report, filter and forward path without another reading',async t=>{
+  const {w,find,wait,calls}=await open(t,'daily','?view=history');
+  const filter=kind=>'.archive-filters [data-kind="'+kind+'"]';
+  const row='#modal[open] #archive-list [data-at]';
+  (await wait(filter(3))).click();
+  find(row).click();
+  const first=(await wait('.letter-heading')).textContent;
+  find('#records').click();
+  await wait('#modal[open] '+filter(3)+'[aria-pressed=true]');
+  find(filter(0)).click();
+  find(row).click();
+  await wait('.day-paper');
+  w.history.back();
+  await wait('#modal[open] '+filter(0)+'[aria-pressed=true]');
+  w.history.back();
+  await wait('body.edition:not(:has(dialog[open])) .letter-heading');
+  assert.equal(find('.letter-heading').textContent,first);
+  w.history.forward();
+  await wait('#modal[open] '+filter(0)+'[aria-pressed=true]');
+  w.history.forward();
+  await wait('.day-paper');
+  find('.day-head [data-action=back]').click();
+  await wait(row);
+  find('#modal .close').click();
+  await wait('body.edition:not(:has(dialog[open])) .letter-heading');
+  assert.equal(find('.letter-heading').textContent,first);
+  assert.equal(calls.length,0);
+});
+
+test('forward reopens the directory and a different action replaces the forward branch',async t=>{
+  const {w,find,wait}=await open(t);
+  find('#contents').click();
+  await wait('#directory[open]');
+  w.history.back();
+  await wait('#directory:not([open])');
+  w.history.forward();
+  await wait('#directory[open]');
+  w.history.back();
+  await wait('#directory:not([open])');
+  find('#past').click();
+  await wait('#modal[open] #archive-list');
+  w.history.back();
+  await wait('#modal:not([open])');
+  w.history.forward();
+  await wait('#modal[open] #archive-list');
+  assert.equal(find('#directory[open]'),null);
+});

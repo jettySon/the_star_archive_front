@@ -93,7 +93,7 @@ footer{height:64px;margin:0 2.6vw;font-size:clamp(14px,1vw,18px)}.cycle,.dateMoo
   animation:printin .28s ease-out
 }
 #modal:has(.profile-card,.reading-archive) .close{
-  position:absolute;inset:9px 9px auto auto;z-index:1;color:#ffebc6;display:grid;place-items:center;
+  color:#ffebc6;display:grid;place-items:center;
   height:44px;width:44px;font-size:18px
 }
 .profile-banner{
@@ -174,9 +174,6 @@ footer{height:64px;margin:0 2.6vw;font-size:clamp(14px,1vw,18px)}.cycle,.dateMoo
 .reading-archive{
   display:flex;flex-direction:column;max-height:calc(92svh - 2px);
   min-height:min(var(--archive-height,0px),calc(92svh - 2px))
-}
-#modal:has(.reading-archive) .close{
-  inset:11px 11px auto auto
 }
 #modal:has(.reading-archive) .close:focus-visible{outline:1px solid #edce93;outline-offset:0}
 .archive-banner{

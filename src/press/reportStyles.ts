@@ -121,7 +121,7 @@ export const reportStyles=String.raw`
 .rp-tokens div+div{border-left:1px solid var(--rule)}
 .rp-tokens small{display:block;margin-bottom:.65em}
 .rp-tokens span{width:.85em;aspect-ratio:1;display:inline-block;border-radius:50%;margin-right:.55em}
-.rp-save{margin:1em 0 2em}
+.rp-save{width:100%;margin:1.4em auto 1.2em}
 .rp-status{font:14px/1.65 var(--sans)}
 .rp-download{display:block;width:min(80%,295px);margin:24px auto}
 .rp-download img{width:100%;mix-blend-mode:normal;box-shadow:0 4px 18px #2318092e}

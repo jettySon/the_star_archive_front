@@ -32,7 +32,7 @@ declare global {
       openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[];roles?:string[]}[];
       asset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
       selectEdition:(index:number)=>void;enter:()=>boolean;readLetter:(question:string,picks:number[],reversed:boolean[],at:number)=>void;
-      profile:()=>void;backFromReading:()=>void;returnToCover:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>boolean;chooseYear:(year:number)=>void};
+      profile:()=>void;backFromReading:()=>void;fromArchive:()=>boolean;returnToCover:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>boolean;chooseYear:(year:number)=>void};
   }
 }
 // The original poster and letter run in the classic script on the same page.
@@ -358,6 +358,8 @@ function Press(){
     window.addEventListener('press:sky',sky);
     window.addEventListener('press:leave-sky',leave);
     window.addEventListener('press:home',refresh);
+    const resumeReader=()=>showReader('b');
+    window.addEventListener('press:reader',resumeReader);
     window.addEventListener('press:route',sync);
     api.sync();
     if(view==='history')api.previewHistory(dailySample,sampleSpread(deck,true,Number(year)),sampleSpread(deck,false,Number(date.slice(0,4))));
@@ -373,6 +375,7 @@ function Press(){
       }
     }
     return ()=>{
+      window.removeEventListener('press:reader',resumeReader);
       window.removeEventListener('press:daily',present);
       window.removeEventListener('press:sky',sky);
       window.removeEventListener('press:leave-sky',leave);
@@ -380,7 +383,7 @@ function Press(){
       window.removeEventListener('focus',checkUsage);
       clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('press:route',sync)};
   },[]);
-  useLayoutEffect(()=>{window.dispatchEvent(new Event('press:render'))},[reader,observing,drawing]);
+  useLayoutEffect(()=>{window.dispatchEvent(new Event('press:render'))},[reader,observing,drawing,daily,saved]);
   useEffect(()=>{if(index!==3)write('');warn('')},[index,cover.name,cover.birth]);
   useEffect(()=>{
     function key(ev:KeyboardEvent){

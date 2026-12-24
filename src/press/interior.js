@@ -198,6 +198,7 @@ function clearData(){
  try{if(profileMode!=='preview'){window.press.clearHistory();localStorage.removeItem(profileKey);historyFailed=false}}
  catch{alert('브라우저에 저장된 프로필과 기록을 모두 지울 수 없어요. 브라우저 설정에서 사이트 데이터를 삭제해 주세요.')}
  state=emptyState();
+ window.dispatchEvent(new Event('press:clear'));
  pendingProfile=false;
  entry=undefined;
  box.close();

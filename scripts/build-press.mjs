@@ -35,12 +35,14 @@ export async function buildPress({offline=true,gpt=false,versioned=false}={}){
     Promise.all(['interior.js','readings.js','bridge.js'].map(read))
   ]);
   const licenses=await Promise.all(['licenses.txt','assets/ArchiveSerif-LICENSE.txt','../../node_modules/three/LICENSE'].map(read));
-  const css='/*\n'+licenses.join('\n')+'\n*/\n'+styles.join('\n');
+  const rules=styles.join('\n');
+  const css='/*\n'+licenses.join('\n')+'\n*/\n'+
+    (versioned?(await transform(rules,{loader:'css',minifyWhitespace:true,charset:'utf8'})).code:rules);
   // The classic scripts share globals with inline handlers. Preserve their names.
   const classic=scripts.join('\n');
   const runtime=[sky,'const {lunarState}=pressSky;', 'const assets='+JSON.stringify(assets)+';const asset=name=>assets[name];',
     offline ? 'document.getElementById("press-styles").textContent='+JSON.stringify(css)+String.raw`.replace(/url\(assets\/([^)]+)\)/g,(_,key)=>'url('+asset(key)+')');` : '',
-    versioned?(await transform(classic,{minifyWhitespace:true,charset:'utf8',target:'es2022'})).code:classic].join('\n');
+    versioned?(await transform(classic,{minify:true,charset:'utf8',target:'es2022'})).code:classic].join('\n');
   if(/<\/script/i.test(runtime+app))throw Error('Unexpected script terminator');
   return template
     .replace('data-gpt="off"', !offline && gpt ? 'data-gpt="enabled"' : 'data-gpt="off"')
