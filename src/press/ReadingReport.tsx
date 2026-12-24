@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {readingChart} from './reading-chart.mjs';
+import {ReportNav,MenuIcon} from './ReportNav';
 import {ReadingLoader} from './ReadingLoader';
 import {ReadingAdvice,ReflectionNote,useReportReading} from './Reflection';
 import {annualPairs} from './almanac.mjs';
@@ -27,8 +28,8 @@ export function goToReading(id:string,instant=false){
 }
 
 function ChapterBar({items,onReturn,home,asset,edition,subject}:{
-  subject:string;home:Props['home'];
-  items:[string,string][];onReturn:Props['onReturn'];asset:Props['asset'];edition:string
+  subject:string;home:Props['home'];asset:Props['asset'];
+  items:[string,string][];onReturn:Props['onReturn'];edition:string
 }){
   const [current,setCurrent]=useState(0);
   const settledCard=useRef(0);
@@ -58,14 +59,8 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
   },[items]);
   function close(){if(menu.current)menu.current.open=false}
   return <div className="rp-bar" ref={bar} data-night="true">
-    <div>
-      <button className="rp-home" aria-label="별도서관 홈" onClick={home}>
-        <img className="night-logo" src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/>
-        <img className="rp-brand" src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
-      </button>
-      <button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'읽은 기록':'처음으로'}</button>
-      <div className="night-subject">{current?items[current][1]:subject}</div>
-      <button className="rp-return" onClick={()=>{close();onReturn(settledCard.current)}}><svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 23V2M1 10Q6 7 7 1Q8 7 13 10"/></svg>카드 배열</button>
+    <ReportNav asset={asset} home={home} title={subject} chapter={current?items[current][1]:''}>
+      <SpreadButton onClick={()=>{close();onReturn(settledCard.current)}}/>
       <details ref={menu}
         onToggle={e=>{
           if(e.currentTarget.open&&bar.current&&bar.current.getBoundingClientRect().top>2)
@@ -73,20 +68,29 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
         }}
         onKeyDown={e=>{if(e.key==='Escape'){close();menu.current?.querySelector('summary')?.focus()}}}
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close()}}>
-        <summary><span>목차</span><span>닫기</span><svg width="19" height="14" viewBox="0 0 19 14" stroke="currentColor" aria-hidden><path d="M0 2H19M0 7H19M0 12H14"/><path d="M3 1L15 13M15 1L3 13"/></svg></summary>
+        <summary><MenuIcon/><span>목차</span><span>닫기</span></summary>
         <div className="rp-index">
           <div className="rp-cap">{edition}</div>
           {items.map(([id,label],i)=><button key={id} aria-current={current===i?'location':undefined}
             onClick={()=>{close();goToReading(id)}}><em aria-hidden>{two(i+1)}</em>{label}</button>)}
         </div>
       </details>
-    </div>
+    </ReportNav>
   </div>;
+}
+
+function SpreadButton({onClick}:{onClick:()=>void}){
+  return <button className="rp-return" aria-label="카드 배열" onClick={onClick}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 3h10v17H7zM5 7l-4 1 3 12M19 7l4 1-3 12"/>
+    </svg><span>카드 배열</span>
+  </button>;
 }
 
 export function ReadingReport({at,unfolding,chart,example=false,preview:isPreview=false,kind,reader,year,asset,ordered,reversed,images,readings,home,onReturn}:Props){
   const annual=kind==='annual',rows=chapters(kind,ordered,reversed);
   const core=rows[0],theme=reportTheme(core.id,core.reversed,annual);
+  const subject=annual?'신년 운세':'종합 운세';
   const edition=annual?'THE ALMANAC  /  '+year:'FORTUNA  /  VII';
   const pairs=annual?annualPairs(rows):undefined;
   const {reading:generated,status,loading}=useReportReading(example||isPreview||!chart?null:{
@@ -137,12 +141,11 @@ export function ReadingReport({at,unfolding,chart,example=false,preview:isPrevie
   </div>;
   if(!generated)return <div className="rp" data-annual={annual}>
     <style>{reportStyles}</style>
-    <div id="rp-start" tabIndex={-1} className="rp-sheet rp-loading">
-      <button className="rp-home" aria-label="별도서관 홈" onClick={home}>
-        <img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
-      </button>
+    <div id="rp-start" tabIndex={-1}>
+      <ReportNav asset={asset} home={home} title={subject}><SpreadButton onClick={()=>onReturn(0)}/></ReportNav>
+    </div>
+    <div className="rp-sheet rp-loading">
       {status}
-      <button className="plain" onClick={()=>onReturn(0)}>카드 배열</button>
       {rows.map(row=><article className="rp-entry rp-block" key={row.id}>
         <div className="rp-art">{face(row.i)}</div>
         <div className="rp-copy"><h3>{row.label}<span>{row.name} · {directionLabel(row.reversed)}</span></h3>
@@ -156,8 +159,7 @@ export function ReadingReport({at,unfolding,chart,example=false,preview:isPrevie
   const [a,b]=selected;
   return <div className="rp" data-annual={annual} aria-label={annual?'신년운세 리포트':'종합운세 리포트'} role="region">
     <style>{reportStyles}</style>
-    <ChapterBar home={home} items={items} asset={asset} onReturn={onReturn} edition={edition}
-      subject={annual?year+' 신년운세':'종합운세'}/>
+    <ChapterBar home={home} items={items} asset={asset} onReturn={onReturn} edition={edition} subject={subject}/>
     <NightCover plate={plate} asset={asset} title={theme.title} image={images[0]} name={core.name}
       reversed={core.reversed} annual={annual} year={year} read={()=>goToReading('rp-card-0')}/>
     <div className="rp-sheet">

@@ -12,8 +12,9 @@ import {birthDate,clockTime} from './reader-input.mjs';
 import {BookmarkButton} from './Bookmark';
 import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
-import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
+import {createRoot} from 'react-dom/client';
+import {ReportNav,LibraryTools} from './ReportNav';
 import {directionLabel} from './draw-deck.mjs';
 import {savedReading,letterLimit,letterLimitTitle,letterLimitNote} from './allowance.mjs';
 import {loadHistory,saveReading,validReflection,clearHistory} from './history.mjs';
@@ -42,6 +43,7 @@ declare global {
 // The original poster and letter run in the classic script on the same page.
 const api=Object.assign(window.press,{directionLabel,savedReading,letterLimit,letterLimitTitle,letterLimitNote,loadHistory,saveReading,validReflection,clearHistory,deck,readingChart,chartPhase,birthDate,clockTime,portraitBox,signName});
 const {asset,editions}=api;
+const contactEmail='sonlain302@gmail.com';
 const brands=[
   {key:'brand',name:'천체활판',en:'Celestial Press',domain:'celestialpress.kr',
     line:'오늘의 하늘을 한 장에 찍다.',note:'판화와 활판으로 만든 운세를 한 호씩 발행한다는 뜻이에요. 달과 펜촉 옆에 제목과 같은 획으로 이름을 새겼어요.'},
@@ -324,6 +326,7 @@ function home(){
 }
 
 function Press(){
+  const [letterHost,setLetterHost]=useState<HTMLElement>();
   const [daily,setDaily]=useState<DailyProps>();
   const [drawing,setDrawing]=useState<boolean|'parked'>(view==='cards');
   const [saved,setSaved]=useState<SpreadRecord>();
@@ -349,7 +352,9 @@ function Press(){
   // Apply a direct link before the browser paints or starts loading the daily cover.
   useLayoutEffect(()=>{
     const present=(event:Event)=>setDaily((event as CustomEvent<DailyProps>).detail);
+    const letter=(event:Event)=>setLetterHost((event as CustomEvent<HTMLElement>).detail);
     const refresh=()=>{
+      setLetterHost(undefined);
       setDaily(undefined);
       clearTimeout(timer.current);timer.current=undefined;
       setOpening(false);warn('');setCover(api.snapshot());
@@ -369,6 +374,7 @@ function Press(){
       setCover(api.snapshot());setObserving(true);
     };
     const leave=()=>{setObserving(false);setDrawing(false)};
+    window.addEventListener('press:letter',letter);
     window.addEventListener('press:daily',present);
     window.addEventListener('press:sky',sky);
     window.addEventListener('press:leave-sky',leave);
@@ -394,6 +400,7 @@ function Press(){
     }
     return ()=>{
       window.removeEventListener('press:reader',resumeReader);
+      window.removeEventListener('press:letter',letter);
       window.removeEventListener('press:daily',present);
       window.removeEventListener('press:sky',sky);
       window.removeEventListener('press:leave-sky',leave);
@@ -445,7 +452,10 @@ function Press(){
     {cover.postmark&&<span id="postmark" aria-hidden="true">{cover.postmark}</span>}
   </button>;
   return <>
-    {daily&&<DailyEdition key={daily.record.at} {...daily} home={home}/>}
+    {letterHost&&createPortal(<ReportNav asset={asset} title={editions[3].name} home={home}>
+      <LibraryTools openDirectory={openDirectory}/>
+    </ReportNav>,letterHost)}
+    {daily&&<DailyEdition key={daily.record.at} {...daily} home={home} openDirectory={openDirectory}/>}
     {observing&&drawing&&<div hidden={drawing==='parked'} data-deck={drawing===true&&cover.birth?'active':'inactive'}>
       {index===3?
       <SpreadEdition kind="oracle" asset={asset} labels={e.roles!} home={home}
@@ -461,7 +471,6 @@ function Press(){
     </div>}
     {observing&&drawing!==true&&<Observatory asset={asset} date={cover.birth} time={api.readerTime()}
       count={index===1?13:index===2?7:index===3?3:1} home={home} back={()=>{go(index);showReader('b')}} cards={()=>setDrawing(true)}/>}
-    {createPortal(<Brand/>,document.getElementById('brand')!)}
     <div id="cover" data-edition={index} className={'turning'+(opening?' opening':'')+(cover.postmark?' already-read':'')}
       style={{'--turn':direction.current,'--shift':direction.current*32+'px','--shadow':cover.shadow} as CSSProperties}
       onPointerDown={ev=>{
@@ -564,7 +573,17 @@ function Press(){
         <button id="observatory" onClick={()=>{directory.current?.close();api.sky()}}>
           <img src={asset('press/observatory-32.svg')} width="32" height="32" alt=""/>천문관
         </button>
-        <img loading="lazy" src={asset('press/orbit.webp')} width="52" alt=""/><span>SEOUL · KST</span></div>
+        <img loading="lazy" src={asset('press/orbit.webp')} width="52" alt=""/>
+        <div className="directory-contact">
+          <span>SEOUL · KST</span>
+          <a href={'mailto:'+contactEmail} aria-label={'이메일 문의 '+contactEmail}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="m3 6 9 7 9-7"/>
+            </svg>
+            {contactEmail}
+          </a>
+        </div>
+      </div>
     </dialog>
   </>;
 }
@@ -584,9 +603,7 @@ if(useOfficialLogo){
 }else{
   setIcon(mark?'msa-'+mark.id+'-icon':'favicon');
 }
-document.getElementById('brand')!.classList.add('identity');
 const view=params.get('view');
-document.getElementById('brand')!.onclick=home;
 if(!view&&!readerDesign()&&!buttonProof())api.restoreProfile();
 if(view==='draw'){
   document.body.className='draw-proof';
@@ -597,9 +614,6 @@ if(view==='signature')document.title='My Star Archive · F–2';
 if(view==='ink')document.title='별도서관 · 표지 활자 비교';
 if(view==='english'||view==='atelier')document.title='My Star Archive · 영문 로고 비교';
 if(view==='logos')document.title='별도서관 · 이름과 로고';
-if(params.has('logo')){
-  document.getElementById('brand')!.setAttribute('aria-label',selectedBrand.name+' 홈');
-}
 createRoot(document.getElementById('press-root')!).render(
   view==='report-covers'?<ReportCoverProof/>:
   view==='draw'?<DrawProof asset={asset}/>:

@@ -221,7 +221,6 @@ function show(p,spread){
  if(page==='sky'&&p!=='sky')window.dispatchEvent(new Event('press:leave-sky'));
  page=p;document.body.className=p;window.scrollTo(0,0)
  if(p==='home'){refreshCover();return}
- syncLinks(0);
  if(p==='sky'){
    app.replaceChildren();
    window.dispatchEvent(new CustomEvent('press:sky',{detail:spread}));

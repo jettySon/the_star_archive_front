@@ -324,7 +324,7 @@ test('the loading demo never uses a real profile or requests a reading',async t=
   find('.reading-night button.day-date').click();
   assert.equal((await wait('.daily-prose .day-face')).src,face);
   assert.equal(starts,0,'reduced motion');
-  find('.day-head>div button').click();
+  find('.day-head .day-replay').click();
   const preview=await wait('.reading-night button.day-date');
   w.matchMedia=()=>({matches:false});
   preview.click();
@@ -350,6 +350,8 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   assert.equal((await wait('.day-plate .day-face')).src,card.src);
   const note=await wait('.daily-prose');
   assert.equal(find('.day-paper').dataset.revealed,'true');
+  assert.equal(find('.day-head [data-action=back]').textContent,'처음으로');
+  assert.equal(find('.day-head [data-action=records]').getAttribute('aria-label'),'읽은 기록');
   assert.equal(note.querySelector('h2').textContent,'새 제목');
   const meters=[...note.querySelectorAll('[role="meter"]')];
   assert.equal(meters.length,3);
@@ -418,6 +420,11 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     find('.sp-controls button:last-child').click();
     (await wait('.sp-finish .constellation-action')).click();
     await wait('.rp .press-reflection');
+    assert.equal(find('.rp-bar [data-action=back]').textContent,'처음으로');
+    assert.equal(find('.rp-bar [data-action=records]').getAttribute('aria-label'),'읽은 기록');
+    find('.rp-bar [data-action=records]').click();
+    await wait('#modal[open] .archive-row');
+    find('#modal .close').click();
     assert.deepEqual(savedProfile(w),reader);
     assert.equal(doc.querySelectorAll('[id^="rp-card-"]').length,count);
     assert.equal(calls.length,1);
@@ -458,6 +465,8 @@ for(const [kind,count,spread] of [['annual',13,'ALMANAC'],['life',7,'FORTUNA']])
     find('#past').click();
     (await wait('.entry')).click();
     assert.equal((await wait('.rp-dock img')).src,image);
+    assert.equal(find('.rp-bar [data-action=back]').textContent,'읽은 기록');
+    assert.equal(find('.rp-bar [data-action=records]'),null);
     await wait('.rp .chart-note');
     assert.equal(calls.length,1);
     const repeat=await open(t,kind,'',restoreTab(w));
@@ -586,7 +595,9 @@ test('the letter sends the question with its three positions and only reopens th
   await wait('.report .reading-credit');
   w.fetch=send;
   assert.equal(find('.letter-night'),null);
-  assert.equal(find('#links .active').textContent,'고민 상담');
+  assert.equal(find('.letter-nav strong').textContent,'고민 상담');
+  assert.equal(find('.letter-nav [data-action=back]').textContent,'처음으로');
+  assert.equal(find('.letter-nav [data-action=records]').getAttribute('aria-label'),'읽은 기록');
   assert.equal(find('#printReport').disabled,false);
   assert.equal(find('.report blockquote').textContent,prompt);
   assert.equal(find('.report .letter-question'),null);
@@ -606,7 +617,7 @@ test('the letter sends the question with its three positions and only reopens th
   (await restored.wait('.entry')).click();
   assert.equal((await restored.wait('.report .letter-lead')).textContent,find('.letter-lead').textContent);
   assert.equal(restored.find('blockquote'),null);
-  restored.find('#brand').click();
+  (await restored.wait('.letter-nav .rp-home')).click();
   await restored.wait('body.home #cover[data-edition="0"]');
   assert.equal(restored.find('.report'),null);
   assert.equal(restored.calls.length,0);
@@ -629,7 +640,7 @@ test('the letter sends the question with its three positions and only reopens th
     assert.ok(chapter.textContent.includes('본문 '+c.id));
     assert.ok(chapter.textContent.includes('실천 '+c.id));
   });
-  find('#records').click();
+  find('.letter-nav [data-action=records]').click();
   (await wait('.entry')).click();
   await wait('.report .reading-credit');
   assert.equal(find('.report blockquote'),null);
@@ -938,9 +949,10 @@ test('a report returns to the active archive filter and then to the original cov
   const selected=row.dataset.at;
   row.click();
   assert.equal((await wait('.letter-nav [data-action=back]')).textContent,'읽은 기록');
+  assert.equal(find('.letter-nav [data-action=records]'),null);
   assert.equal(find('#returnEdition').textContent,'처음으로');
   assert.deepEqual(Array.from(doc.querySelectorAll('.report-actions button'),el=>el.dataset.action),['cover','records','print']);
-  find('.letter-nav button').click();
+  find('.letter-nav [data-action=back]').click();
   await wait('#modal[open] '+filter+'[aria-pressed=true]');
   assert.equal(doc.activeElement.dataset.at,selected);
   assert.equal(w.location.hash,'#daily');
@@ -978,6 +990,7 @@ test('nested archives retain the original report, filter and forward path withou
   w.history.forward();
   await wait('.day-paper');
   assert.equal(find('.day-head [data-action=back]').textContent,'읽은 기록');
+  assert.equal(find('.day-head [data-action=records]'),null);
   find('.day-head [data-action=back]').click();
   await wait(row);
   find('#modal .close').click();

@@ -5,12 +5,10 @@ export const nightStyles=String.raw`
   color:#fff0d3;border-color:transparent;background:linear-gradient(#020912d9,#030d18a6 40%,transparent) rgb(4 13 22 / var(--shade,0))
 }
 .rp-bar[data-night=true]:after{display:none}
-.night-subject{display:flex;position:absolute;left:50%;translate:-50% 0;align-items:center;gap:1.1em;letter-spacing:.06em;font:400 1.05em var(--kr)}
-.night-subject:before,.night-subject:after{content:"";height:1px;width:3em;background:linear-gradient(90deg,transparent,#b28c58)}
-.night-subject:after{rotate:180deg}
-.rp-bar[data-night=true] :is(.rp-return,summary,[data-action=back]){text-shadow:0 1px 5px #000}
-.rp-bar[data-night=true] :is(.rp-return svg,summary svg){color:#eac385}
-.sp-page .rp-bar[data-night=true] :is(.rp-return,summary,[data-action=back]):hover{color:#ffd78d}
+.rp-bar[data-night=true] .report-nav{
+  --nav-ink:#fff0d3;--nav-button:#ffe3b1;--nav-line:#efc98f70;--nav-fill:#121c25aa;
+  --nav-hover:#634626;--nav-active:#ffdc9c;text-shadow:0 1px 5px #000
+}
 .rp-index{color:var(--ink)}
 .rp .night-cover{
   --nx:0;--ny:0;--appear:1;--brass:#e3b675;
@@ -75,7 +73,7 @@ export const nightStyles=String.raw`
 .night-down svg{width:auto;height:68%;transition:translate .44s}
 .sp-page .rp .night-down:hover{color:#ffeecc}
 .night-down:is(:hover,:focus-visible) svg{translate:0 5px}
-.sp-page .rp .night-down:focus-visible,.sp-page .rp-bar[data-night=true] :is(summary,.rp-return):focus-visible{outline-color:#e5bc7f}
+.sp-page .rp .night-down:focus-visible{outline-color:#e5bc7f}
 .sp-page[data-travel] .sp-slot[data-center=true] .sp-tile{opacity:0}
 .sp-page[data-travel] .sp-leaf{opacity:var(--surround)}
 .sp-page[data-travel] .rp-bar[data-night=true]:not(:focus-within){opacity:var(--visibility,0);pointer-events:none}
@@ -113,10 +111,6 @@ export const nightStyles=String.raw`
 @container (aspect-ratio < 1/2){
   .night-seat{top:32.8%}
   .night-title{top:52%}
-}
-@media(max-width:1000px){
-  .night-subject{display:none}
-  .rp-bar>div{column-gap:clamp(12px,2vw,20px)}
 }
 @media(max-width:760px){
   .night-imprint .night-kind{display:inline;font:400 1em var(--kr);margin-left:.6em;letter-spacing:.06em}

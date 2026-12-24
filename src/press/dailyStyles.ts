@@ -1,5 +1,4 @@
 export const dailyStyles=String.raw`
-body.result>header{display:none}
 body.result{background:#f6eddc}
 .day-paper{
   --rust:#9d321d;--line:#6c503954;--ink:#261c15;--wide:min(91%,1330px);
@@ -14,19 +13,12 @@ body.result{background:#f6eddc}
 .day-paper button:hover{color:var(--rust);opacity:1}
 .day-paper button:disabled{opacity:.6;cursor:wait}
 .day-paper button svg{width:42px}
-.day-paper :is(.day-head,.day-date,.day-fields,.day-end){width:var(--wide);margin-inline:auto}
-.day-head,.day-date{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
-.day-head{padding:clamp(10px,1.6vh,24px) 0;border-bottom:3px double}
-.day-head>button{width:clamp(182px,17vw,244px)}
-.day-head img{display:block;width:100%}
-.day-head h1{width:clamp(184px,16vw,265px);line-height:0}
+.day-paper :is(.day-fields,.day-end){width:var(--wide);margin-inline:auto}
+.day-date{width:min(94vw,1330px);margin-inline:auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.day-paper .day-date h1{width:clamp(84px,11vw,126px);line-height:0}
 .day-mark{display:block;width:100%}
 .day-issue{font:italic 14px Georgia,serif;letter-spacing:.05em;color:#775432;border-right:1px solid var(--line);padding-right:15px;margin-right:6px}
-.day-head>div button:first-child svg{display:none}
-.day-head>div{display:flex;gap:2.3vw;align-items:center;justify-self:end;font-size:15px}
 .day-date{border-bottom:1px solid var(--line);padding:9px 0;font:700 14px/1.6 Georgia,var(--ko);letter-spacing:.035em}
-.day-date>span:first-of-type{display:flex;align-items:center;gap:17px;letter-spacing:.22em;color:var(--rust)}
-.day-date>span:first-of-type:before,.day-date>span:first-of-type:after{content:"";background:currentColor;width:7px;height:7px;transform:rotate(45deg)}
 .day-date>span:last-child{justify-self:end;display:flex;align-items:center;gap:9px}
 .day-moon{display:inline-block;border-radius:50%;background:#251c13 var(--luna) center/117%;width:1.55em;aspect-ratio:1;position:relative;overflow:hidden;filter:sepia(.55)}
 .day-moon:after{content:"";position:absolute;inset:0;clip-path:var(--shadow);transform:scaleX(-1);background:#251c13ea}
@@ -132,9 +124,6 @@ body.result{background:#f6eddc}
  .day-meter{width:180px}
 }
 @media(max-width:900px){
- .day-head>div{font-size:14px}
- .day-head>button{width:148px}
- .day-head button svg{display:none}
  .day-lead h2{font-size:39px}
  .day-hero{grid-template-columns:45% 51%}
  .day-charms{font-size:15px}
@@ -155,20 +144,7 @@ body.result{background:#f6eddc}
 }
 @media(max-width:700px){
  .day-paper{--wide:89%}
- .day-head{grid-template-columns:1fr auto 1fr;padding:7px 0}
- .day-head>button{width:43px;justify-content:start;overflow:hidden}
- .day-head img{width:230px;max-width:none;flex:none}
- .day-head h1{width:clamp(120px,37vw,165px)}
- .day-head>div{gap:0;font-size:13px}
- .day-head>div button:first-child span{display:none}
- .day-head>div button:first-child svg{display:block;width:18px}
- .day-head>div button:first-child{width:44px}
- .day-head>div button:only-child{width:auto}
- .day-head>div button:only-child svg{display:none}
- .day-head>div{white-space:nowrap}
  .day-date{font-size:12px;letter-spacing:0}
- .day-date>span:first-of-type{letter-spacing:.01em;gap:6px}
- .day-date>span:first-of-type:before,.day-date>span:first-of-type:after{display:none}
  .day-date>span:last-child{gap:4px}
  .day-hero{display:block;width:var(--wide);max-width:510px;padding:19px 0 30px}
  .day-stage{width:min(93%,38vh,340px)}
@@ -218,9 +194,7 @@ body.result{background:#f6eddc}
 @media(prefers-reduced-motion:reduce){.day-paper{animation:none}}
 @media print{
  .day-paper{font-size:11pt;--wide:100%;background:white}
- .day-head>div,.day-end,.day-export,.day-fields details:not([open]){display:none}
- .day-head{grid-template-columns:1fr auto 1fr}
- .day-head h1{display:block}
+ .day-end,.day-export,.day-fields details:not([open]){display:none}
  .day-hero{display:grid;grid-template-columns:41% 55%;width:100%;max-width:none;padding:20px 0}
  .day-lead h2,.day-lead h2[data-long=true]{font-size:23pt}
  .day-lead>p{font-size:12pt}

@@ -1,11 +1,12 @@
 export const reportStyles=String.raw`
 .rp{
-  --red:#a12e1a;--ink:#271e16;--soft:#635241;--sheet:#f6edda;--rule:#5c381a60;--bar:70px;
+  --red:#a12e1a;--ink:#271e16;--soft:#635241;--sheet:#f6edda;--rule:#5c381a60;--bar:var(--report-bar-height);
   position:relative;color:var(--ink);background:radial-gradient(ellipse at 40% 0%,#fffcf570,transparent 60%),var(--sheet);
   font:400 17px/1.88 var(--kr);letter-spacing:-.036em;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;isolation:isolate
 }
 .rp:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:var(--dp-grain);opacity:.13;mix-blend-mode:multiply}
 .rp [tabindex="-1"]{scroll-margin-top:var(--bar);outline:none}
+.rp #rp-start{scroll-margin-top:0}
 .rp :is(h2,h3,h4,p){margin:0;padding:0;font:inherit;letter-spacing:inherit;color:inherit}
 .rp :is(h2,h3,h4){line-height:1.32;letter-spacing:-.068em;text-wrap:balance;-webkit-text-stroke:.014em}
 .rp h2{font-size:clamp(44px,5.13vw,82px);line-height:1.22;letter-spacing:-.083em}
@@ -20,25 +21,19 @@ export const reportStyles=String.raw`
 .rp-copy .rp-cap{text-wrap:balance}
 .rp summary{list-style:none;cursor:pointer}
 .rp summary::-webkit-details-marker{display:none}
-.sp-page .rp button:enabled:hover,.rp summary:hover{color:var(--red)}
-.sp-page .rp :is(summary,button):focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.sp-page :is(.rp-sheet,.rp-index) button:enabled:hover,.rp-sheet summary:hover{color:var(--red)}
+.sp-page :is(.rp-sheet,.rp-index) :is(summary,button):focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .rp-bar{margin-bottom:calc(-1 * var(--bar));position:sticky;top:0;z-index:5;height:var(--bar);font:400 clamp(15px,1.13vw,21px) var(--kr);color:var(--ink);background:var(--sheet);border-block:1px solid var(--rule)}
 .rp-bar:after{content:"";height:2px;width:var(--progress,0);position:absolute;background:var(--red);bottom:-1px}
-.rp-bar>div{width:94%;height:100%;display:grid;align-items:center;grid-template-columns:auto 1fr auto auto;column-gap:1.7em;margin:auto;position:relative}
-.rp-home{min-height:44px;justify-self:start}
-.rp-home img{width:clamp(165px,15vw,300px);display:block}
-.rp-bar [data-action=back]{display:flex;align-items:center;gap:6px;justify-self:start;min-height:44px;white-space:nowrap}
-.rp-bar details{justify-self:end}
-.rp-bar details[open] summary :is(span,path):first-child,.rp-bar details:not([open]) summary :is(span:nth-child(2),path:last-child){display:none}
-.rp-bar summary,.rp .rp-return{display:flex;align-items:center;gap:12px;min-height:44px;font:inherit;letter-spacing:.035em;justify-self:start}
+.rp-bar .report-nav{height:100%;border-bottom:0}
+.rp-bar details[open] summary :is(span,path):first-of-type,.rp-bar details:not([open]) summary :is(span,path):last-of-type{display:none}
 .rp-index{position:absolute;right:0;top:100%;width:min(520px,100%);background:#f9f0dc;padding:24px 28px;max-height:calc(95svh - var(--bar));overflow:auto;
   border:1px solid var(--rule);box-shadow:0 14px 44px #3e231429;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
 .rp-index .rp-cap{grid-column:1/-1;margin:0 0 12px}
 .sp-page .rp-index button{font:400 16px var(--kr);text-align:left;display:flex;align-items:center;gap:.85em;border-top:1px solid #77573935;min-height:45px}
 .rp-index [aria-current]{color:var(--red);text-decoration:underline;text-underline-offset:5px}
 .rp-sheet{width:min(86%,1160px);margin:auto}
-.rp-loading{min-height:100svh;padding-block:14svh;text-align:center}
-.rp-loading>button{color:var(--red);font:600 16px var(--kr);min-height:44px}
+.rp-loading{min-height:calc(100svh - var(--bar));padding-block:5svh;text-align:center}
 .rp-byline{margin:18px 0 20px;font-size:15px}
 .rp-face{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;box-shadow:0 1px 2px #27180577,1px 6px 13px #381c102e;border-radius:4.5% / 3%}
 .rp-block{position:relative;padding:clamp(60px,6.4vw,100px) 6%;border-top:1px solid var(--rule)}
@@ -126,15 +121,12 @@ export const reportStyles=String.raw`
   .rp-block{padding-inline:3%}
   .rp-map{padding-inline:0}
 }
-@media(max-width:760px){
-  .rp{--bar:56px;font-size:16px;line-height:1.82}
-  .rp-sheet{width:88%}
-  .rp-bar>div{width:92%;grid-template-columns:1fr auto 44px;column-gap:clamp(12px,4vw,24px)}
-  .rp-bar .rp-home{display:none}
-  .rp-bar [data-action=back]{font-size:15px}
-  .rp-bar summary{width:44px;justify-content:center}
-  .rp-bar summary svg{width:21px;height:18px}
+@media(max-width:880px){
   .rp-bar summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(max-width:760px){
+  .rp{font-size:16px;line-height:1.82}
+  .rp-sheet{width:88%}
   .rp .rp-core{grid-template-columns:33% minmax(0,1fr);column-gap:8%;grid-template-rows:auto auto;padding:clamp(76px,12vh,114px) 0 54px}
   .rp-plate{padding:0;grid-row:1;align-self:center}
   .rp-dock{width:min(62%,122px)}
@@ -152,7 +144,6 @@ export const reportStyles=String.raw`
   .rp-keys span{overflow-wrap:anywhere}
   .rp-keys button{min-width:0}
   .rp-keys b{font-size:13px}
-  .rp-bar summary,.rp .rp-return{font-size:14px;gap:6px}
   .rp-index{padding:14px;column-gap:9px}
   .sp-page .rp-index button{font-size:14px;gap:.5em}
   .rp h2{font-size:clamp(32px,10.7vw,56px)}

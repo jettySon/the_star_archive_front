@@ -10,10 +10,6 @@ let edition=editionFromLocation();
 function editionFromLocation(){
   return Math.max(0,editionIds.indexOf(location.hash.slice(1)));
 }
-const buttonList = () => [...$('links').querySelectorAll('button')];
-function syncLinks(n){
-  buttonList().forEach((b,i)=>b.classList.toggle('active',i===n));
-}
 function recommendedYear(){
   const date=day();
   return Number(date.slice(0,4))+(date.slice(5,7)==='12'?1:0);
@@ -104,13 +100,6 @@ function bookmarkIcon(i){
   if(i===2)return icon(2);
   return svg(40,40,path('M3 9H37V32H3ZM3 9L16 21M37 9L24 21M3 32L14 21M37 32L26 21')+circ(20,22,5)+star(20,22,4));
 }
-  $('links').replaceChildren();
-  [...editions,{name:'읽은 기록'}].forEach((e,i)=>{
-    const b=document.createElement('button');
-    b.textContent=e.name;
-    b.onclick=()=>i===4?historyList():selectEdition(i);
-    $('links').append(b);
-  });
 function startEdition(){
   syncReadings();
   const saved=profileReading();
@@ -332,7 +321,6 @@ function displaySaved(){
 function printPage(content){
   if(page==='sky')window.dispatchEvent(new Event('press:leave-sky'));
   page='edition';
-  syncLinks(edition);
   document.body.className='edition';
   app.innerHTML='<main class="pages" tabindex="-1">'+content+'</main>';
   window.scrollTo(0,0);
@@ -439,14 +427,14 @@ function renderReading(r,question=''){
   entry=r;
   const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
     cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
-  printPage(`<div class="letter-nav"><button data-action="back">${archiveOrigin?'읽은 기록':'처음으로'}</button></div>
+  printPage(`<div class="letter-nav"></div>
     <div class="report kind3" id="letter-copy"></div>
     <div class="report-actions" role="group" aria-label="고민상담 결과 메뉴">
       <button data-action="cover" id="returnEdition">처음으로</button>
       <button data-action="records" id="records" aria-haspopup="dialog">읽은 기록</button>
       <button data-action="print" id="printReport">인쇄 · PDF</button>
     </div>`);
-  app.querySelector('[data-action="back"]').onclick=backFromReading;
+  window.dispatchEvent(new CustomEvent('press:letter',{detail:app.querySelector('.letter-nav')}));
   const target=$('letter-copy');
   target.addEventListener('click',event=>{
     const button=event.target.closest('button');

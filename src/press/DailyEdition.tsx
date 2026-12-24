@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import deck from '../../assets/cards.json';
 import {drawNotes} from './draw-notes.mjs';
 import {revealReading} from './revealReading';
+import {ReportNav,LibraryTools} from './ReportNav';
 import {ReadingLoader} from './ReadingLoader';
 import {ReadingStatus} from './Reflection';
 import {directionLabel} from './draw-deck.mjs';
@@ -75,7 +76,7 @@ function DailyFields({copy}:{copy:Copy}){
   </section>;
 }
 
-export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:DailyProps&{home:()=>void}){
+export function DailyEdition({record,chart,art,shadow,load,home,previewLoading,openDirectory}:DailyProps&{home:()=>void;openDirectory:()=>void}){
   const [status,setStatus]=useState(previewLoading||(load&&!record.gpt)?'loading':'ready');
   const [saving,setSaving]=useState(false);
   const [preview,setPreview]=useState('');
@@ -125,14 +126,12 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
     '--shadow':shadow,'--luna':'url('+asset('lunar.webp')+')'} as CSSProperties;
   return <main ref={main} tabIndex={-1} className="day-paper" data-revealed={status==='revealed'} style={style}>
     <style>{dailyStyles}</style>
-    <div className="day-head">
-      <button onClick={home} aria-label="별도서관 홈"><img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/></button>
-      <h1 lang="en" aria-label="The Daily"><DailyMark/></h1>
-      <div>{previewLoading&&<button onClick={()=>setStatus('loading')}>다시 보기</button>}{!record.example&&!window.press.fromArchive()&&<button aria-label="읽은 기록" onClick={window.press.historyList}><span>읽은 기록</span>
-        <svg viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor"><path d="M4 2H20V25L12 20L4 25Z"/><path d="M12 6L13 10L17 11L13 12L12 16L11 12L7 11L11 10Z" fill="currentColor"/></svg></button>}{!previewLoading&&<button data-action="back" onClick={window.press.backFromReading}>{window.press.fromArchive()?'읽은 기록':'처음으로'}</button>}</div>
-    </div>
+    <ReportNav asset={asset} className="day-head" title={window.press.editions[0].name} home={home}
+      replay={previewLoading?()=>setStatus('loading'):undefined}>
+      {!previewLoading&&<LibraryTools openDirectory={openDirectory}/>}
+    </ReportNav>
     <div className="day-date"><time dateTime={record.day}>{record.day.replaceAll('-',' . ')}<span>　{weekday}</span></time>
-      <span>오늘의 운세</span>
+      <h1 lang="en" aria-label="The Daily"><DailyMark/></h1>
       <span><Issue day={record.day}/><i className="day-moon"/>{phase}</span>
     </div>
     <div className={copy||previewLoading?'daily-prose':'day-unavailable'}>

@@ -1,5 +1,5 @@
 /* The selected cards stay in the night sky until the letter arrives. */
-body.edition:has(.letter-night)>header,.pages:has(.letter-night)>:is(.letter-nav,.report-actions),.pages #printReport:disabled{display:none}
+.pages:has(.letter-night)>:is(.letter-nav,.report-actions),.pages #printReport:disabled{display:none}
 .pages:has(.letter-night),.report:has(.letter-night){max-width:none;padding:0;border:0;margin:0}
 .letter-night{padding-block:86px 11svh}
 .letter-night .press-wait[role=status]{gap:clamp(22px,5svh,68px)}
@@ -41,8 +41,10 @@ body.edition:has(.letter-night)>header,.pages:has(.letter-night)>:is(.letter-nav
   .letter-night .press-wait[role=status]{gap:10px}
 }
 
+.pages:has(.kind3):not(:has(.letter-night)){max-width:none;padding:0 2vw 36px}
+.letter-nav{height:var(--report-bar-height);margin-bottom:clamp(10px,2vw,26px)}
+
 /* Stationery, postage and the reply. */
-.pages:has(.kind3):not(:has(.letter-night)){padding:clamp(16px,3vw,48px) 2vw 36px}
 .report.kind3:not(:has(.letter-night)){
   position:relative;isolation:isolate;max-width:900px;text-align:left;margin:auto;
   padding:clamp(30px,5vw,72px) clamp(22px,7vw,92px);font:400 16px/1.75 var(--ko);
@@ -57,8 +59,8 @@ body.edition:has(.letter-night)>header,.pages:has(.letter-night)>:is(.letter-nav
 .letter-heading{position:relative;padding:0 0 clamp(18px,2vw,28px);border-bottom:3px double var(--rule)}
 .letter-kicker,.letter-role i,.letter-scene>span{font-family:Georgia,serif}
 .letter-kicker{color:var(--accent);letter-spacing:.22em;font-size:14px}
-.letter-heading h1{margin:12px 0 9px;font:700 clamp(25px,3.55vw,45px)/1.34 var(--ko);letter-spacing:-.065em}
-.letter-date{font:14px/1.7 var(--ko);color:var(--sepia)}
+.letter-heading h1{margin:10px 0 8px;font:700 clamp(25px,3.55vw,42px)/1.34 var(--ko);letter-spacing:-.055em;-webkit-text-stroke:0}
+.letter-date{font:14px/1.7 var(--ko);color:var(--sepia);letter-spacing:normal}
 .letter-post{position:absolute;top:-4%;right:0;width:clamp(115px,21%,165px);height:auto;aspect-ratio:1.5;pointer-events:none}
 .letter-post img{width:48%;position:absolute;right:0;top:6%;rotate:6deg}
 .letter-post svg{position:absolute;inset:12% 0 0 -7%;width:100%;rotate:-12deg;color:#533a24;opacity:.82;stroke-width:1.5}

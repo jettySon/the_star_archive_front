@@ -17,7 +17,6 @@ function selectEdition(n){
   edition=idx(n,4);
   if(location.hash || edition)history.replaceState(history.state,'','#'+editionIds[edition]);
   app.replaceChildren();
-  syncLinks(edition);
   document.title='별도서관 · '+editions[edition].name;
   show('home');
 }
@@ -40,8 +39,6 @@ function snapshot(){
     postmark:!edition&&saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
   };
 }
-$('user').innerHTML=icon(5)+'내 프로필';
-$('links').className='nav0';
 window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,originalAsset:name=>assets[name],selectEdition,backFromReading,fromArchive:()=>!!archiveOrigin,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,mountReadingPause,showReadingPause,
   prepareEntry(){
     if(!asset('press/web-luna-natal.webp'))return;
@@ -97,7 +94,7 @@ window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,originalAsset:na
     }
     show('result');
   },
-  profile:()=>profile('home'),sky:(index=0)=>{selectEdition(index);show('sky')},
+  profile:()=>profile(),sky:(index=0)=>{selectEdition(index);show('sky')},
   chooseYear(year){
     annualChoice=year;
     refreshCover();

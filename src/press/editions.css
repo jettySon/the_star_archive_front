@@ -1,12 +1,12 @@
 #directory .sections button{font-size:min(4.5vw,7.4svh)}
+@media(max-height:520px) and (min-aspect-ratio:11/10){
+ #directory .sections button{font-size:min(3.4vw,6svh)}
+}
 #prints div:nth-child(2){background-image:url(assets/annual.webp);border-radius:0}
 #prints div:nth-child(3){background-image:url(assets/press/fortuna-book.webp);background-size:contain;background-repeat:no-repeat;rotate:none}
 #prints div:nth-child(4){background-image:url(assets/letter.webp)}
 #prints div:nth-child(5){background-image:url(assets/archive.webp)}
 #prints div:not(:first-child){mix-blend-mode:multiply}
-#links{gap:2.4vw}
-#links button{min-height:44px}
-#links .active{font-weight:800}
 @keyframes leaf{from{opacity:0;transform:perspective(900px) rotateY(calc(var(--turn,1)*7deg)) translateX(var(--shift))}to{opacity:1;transform:none}}
 /* Inside pages */
 .pages{max-width:1140px;margin:auto;padding:clamp(28px,6vh,90px) 4vw;text-align:center;outline:none;--accent:#922a16}
@@ -27,15 +27,10 @@
 .months b{color:var(--accent)}
 .months p{font-size:14px;margin-top:8px}
 #modal{max-height:88svh;overflow:auto}
-@media(max-width:1040px){
- #links{gap:1.5vw;font-size:13px}
- header #user{font-size:13px}
-}
 @media(max-aspect-ratio:11/10){
  #directory .sections button{font-size:min(8vw,4.6svh)}
 }
 @media(max-width:760px){
- #links{justify-content:space-between;gap:0;font-size:clamp(11px,3vw,15px)}
  .preface{grid-template-columns:1fr;gap:24px}
  .preface img{width:min(47vw,235px);justify-self:center}
  .pages{padding:30px 6vw}
