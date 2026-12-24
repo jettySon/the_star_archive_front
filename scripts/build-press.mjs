@@ -66,8 +66,7 @@ export async function buildPress({offline=true,gpt=false,versioned=false}={}){
   const embedded={};
   if(!offline){
     // Small vector marks must be visible when their entrance animations begin.
-    for(const name of ['titles/sky.svg','titles/again.svg','titles/card.svg','arrow.svg',
-      'press/observatory-wide.svg','press/observatory-stack.svg']){
+    for(const name of ['titles/sky.svg','titles/again.svg','titles/card.svg','arrow.svg','press/observatory-wide.svg']){
       embedded[name]='data:image/svg+xml;base64,'+(await readFile(new URL('assets/'+name,root))).toString('base64');
     }
   }

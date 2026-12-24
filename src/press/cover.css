@@ -614,15 +614,8 @@ body:has(#directory[open]){overflow:hidden}
 }
 
 /* The reading header shares the cover artwork, with less space beside navigation. */
-.observatory .archive-logo{width:100%;aspect-ratio:auto}
-.observatory{width:13em}
-.observatory-stack{display:none}
+.observatory{width:13em;aspect-ratio:auto}
 .masthead .observatory{width:14em}
 @media(max-aspect-ratio:5/4){
   .masthead .observatory{width:clamp(11em,calc(90vw - 164px),14em)}
-}
-@media(max-width:600px){
-  .observatory .observatory-wide{display:none}
-  .observatory .observatory-stack{display:block}
-  .masthead .observatory,#brand .observatory{width:clamp(118px,calc(90vw - 166px),140px)}
 }

@@ -121,9 +121,6 @@ export const reportStyles=String.raw`
   .rp-block{padding-inline:3%}
   .rp-map{padding-inline:0}
 }
-@media(max-width:880px){
-  .rp-bar summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-}
 @media(max-width:760px){
   .rp{font-size:16px;line-height:1.82}
   .rp-sheet{width:88%}

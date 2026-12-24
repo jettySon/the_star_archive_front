@@ -370,6 +370,12 @@ test('daily cover, unknown time, keyboard wrap, selection, reveal, saved poster 
   const note=await wait('.daily-prose');
   assert.equal(find('.day-paper').dataset.revealed,'true');
   assert.equal(find('.day-head [data-action=back]').textContent,'처음으로');
+  assert.equal(find('.day-head [data-action=back]').getAttribute('aria-label'),'처음으로');
+  for(const bar of ['.masthead .utilities','.day-head>div:last-child']){
+    const tools=[...find(bar).querySelectorAll('button')];
+    assert.deepEqual(tools.map(b=>b.getAttribute('aria-label').split(' · ')[0]),['읽은 기록','내 프로필','목차']);
+    assert.deepEqual(tools.map(b=>b.getAttribute('aria-controls')),['modal','modal','directory']);
+  }
   assert.equal(find('.day-head [data-action=records]').getAttribute('aria-label'),'읽은 기록');
   assert.equal(note.querySelector('h2').textContent,'새 제목');
   const meters=[...note.querySelectorAll('[role="meter"]')];
@@ -1013,6 +1019,7 @@ test('nested archives retain the original report, filter and forward path withou
   w.history.forward();
   await wait('.day-paper');
   assert.equal(find('.day-head [data-action=back]').textContent,'읽은 기록');
+  assert.equal(find('.day-head [data-action=back]').getAttribute('aria-label'),'읽은 기록');
   assert.equal(find('.day-head [data-action=records]'),null);
   find('.day-head [data-action=back]').click();
   await wait(row);

@@ -14,7 +14,7 @@ import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {ReportNav,LibraryTools} from './ReportNav';
+import {ReportNav,LibraryTools,MenuIcon,ProfileIcon} from './ReportNav';
 import {directionLabel} from './draw-deck.mjs';
 import {savedReading,letterLimit,letterLimitTitle,letterLimitNote} from './allowance.mjs';
 import {loadHistory,saveReading,validReflection,clearHistory} from './history.mjs';
@@ -138,19 +138,11 @@ function EnglishProof(){
 }
 
 const useOfficialLogo=!mark && !params.has('logo') && (!params.has('view')||['observatory','cards','history'].includes(params.get('view')??''));
-function ObservatoryLogo(){
-  return <span className="signature observatory" role="img" aria-label="My Star Archive">
-    {['wide','stack'].map(layout=>
-      <span key={layout} className={'archive-logo observatory-'+layout}>
-        <img src={asset('press/observatory-'+layout+'.svg')} alt=""/>
-        <img src={asset('press/observatory-'+layout+'-light.svg')} alt=""/>
-      </span>
-    )}
-  </span>;
-}
-
 function Brand({brand=selectedBrand}:{brand?:typeof selectedBrand}){
-  if(useOfficialLogo)return <ObservatoryLogo/>;
+  if(useOfficialLogo)return <span className="signature observatory archive-logo" role="img" aria-label="My Star Archive">
+    <img src={asset('press/observatory-wide.svg')} alt=""/>
+    <img src={asset('press/observatory-wide-light.svg')} alt=""/>
+  </span>;
   if(mark && !params.has('view'))return <EnglishLogo id={mark.id}/>;
   if(brand.key==='library')return <span className="signature archive-logo" role="img" aria-label="별도서관 · My Star Archive">
     <img src={asset('press/my-star-archive.svg')} alt=""/>
@@ -491,15 +483,16 @@ function Press(){
       <div className="masthead">
         <button className="identity" aria-label="별도서관 홈" onClick={home}><Brand/></button>
         <div className="utilities">
-          <button id="past" disabled={opening} onClick={api.historyList} aria-label="읽은 기록"><svg viewBox="0 0 28 32" width="21" height="25" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 2H24V29L15 23 6 29ZM3 4V27M9 5H21"/><path fill="currentColor" d="M15 8Q15 14 20 14Q15 14 15 20Q15 14 10 14Q15 14 15 8Z"/></svg><span>읽은 기록</span></button>
+          <button id="past" disabled={opening} onClick={api.historyList} aria-label="읽은 기록" aria-haspopup="dialog" aria-controls="modal"><svg viewBox="0 0 28 32" width="21" height="25" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 2H24V29L15 23 6 29ZM3 4V27M9 5H21"/><path fill="currentColor" d="M15 8Q15 14 20 14Q15 14 15 20Q15 14 10 14Q15 14 15 8Z"/></svg><span>읽은 기록</span></button>
           <button id="personal" disabled={opening} aria-label={cover.birth?'내 프로필 · '+cover.name:'내 프로필'}
             aria-haspopup="dialog" aria-controls="modal" onClick={api.profile}>
+            <ProfileIcon/>
             {cover.birth?<><svg className="reader-portrait" aria-hidden="true" viewBox={portraitBox(api.signFor(cover.birth).id)}>
               <image href={asset('press/fast-portraits.webp')||asset('press/natal-zodiac.webp')} width="1448" height="1086"/>
             </svg><span>{cover.name}</span></>:<img src={asset('press/cameo.webp')} alt=""/>}
           </button>
-          <button id="contents" disabled={opening} aria-haspopup="dialog" aria-controls="directory"
-            onClick={openDirectory}>목차 <i/></button>
+          <button id="contents" disabled={opening} aria-label="목차" aria-haspopup="dialog" aria-controls="directory"
+            onClick={openDirectory}><MenuIcon/><span>목차</span><i/></button>
         </div>
       </div>
       <main className="front-page" key={index}>
@@ -562,7 +555,13 @@ function Press(){
       </>:<p>이 모드에서는 질문을 외부로 보내거나 저장하지 않아요.</p>}
     </dialog>}
     <dialog id="directory" aria-label="목차" ref={directory}>
-      <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" className="press-close" onClick={()=>directory.current?.close()}>닫기<i aria-hidden="true"/></button></div>
+      <div className="directory-top">
+        <div><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>
+          <img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
+          <span>{selectedBrand.en.toUpperCase()}</span>
+        </button><span>　 /　 목차</span></div>
+        <button id="shut" className="press-close" onClick={()=>directory.current?.close()}>닫기<i aria-hidden="true"/></button>
+      </div>
       <div className="directory-body"><div className="sections">
         {[...editions,{name:'읽은 기록',en:'The Archive'}].map((v,i)=><button key={v.name}
           aria-current={index===i?'page':undefined} className={preview===i?'highlight':''}
