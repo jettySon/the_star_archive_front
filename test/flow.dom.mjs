@@ -135,6 +135,21 @@ test('logo buttons on covers, the directory and the birth form all open the dail
   await homeFrom('.reader[open]');
 });
 
+test('selecting the daily directory entry once returns to its cover without starting a reading',async t=>{
+  const {find,wait,w,calls}=await open(t,'annual');
+  find('#contents').click();
+  const menu=await wait('#directory[open] .sections');
+  const daily=menu.querySelector('button:first-child');
+  assert.match(daily.textContent,/오늘의 운세/);
+  daily.focus();
+  assert.match(menu.querySelector('[aria-current="page"]').textContent,/신년 운세/);
+  daily.click();
+  await wait('body.home #cover[data-edition="0"] #admit:focus');
+  assert.equal(w.location.hash,'#daily');
+  assert.equal(find('dialog[open]'),null);
+  assert.equal(calls.length,0);
+});
+
 test('the directory observatory button opens the sky without starting a reading',async t=>{
   const {find,wait,calls}=await open(t);
   find('#contents').click();

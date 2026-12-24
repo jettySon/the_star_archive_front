@@ -565,9 +565,10 @@ function Press(){
       <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" className="press-close" onClick={()=>directory.current?.close()}>닫기<i aria-hidden="true"/></button></div>
       <div className="directory-body"><div className="sections">
         {[...editions,{name:'읽은 기록',en:'The Archive'}].map((v,i)=><button key={v.name}
-          className={preview===i?'highlight':''} onPointerEnter={()=>setPreview(i)} onFocus={()=>setPreview(i)}
+          aria-current={index===i?'page':undefined} className={preview===i?'highlight':''}
+          onPointerEnter={ev=>{if(ev.pointerType==='mouse')setPreview(i)}} onFocus={()=>setPreview(i)}
           onClick={()=>{directory.current?.close();if(i===4)api.historyList();else{go(i);requestAnimationFrame(()=>document.getElementById(i===3?'question':'admit')?.focus({preventScroll:true}))}}}>
-          <small>0{i+1}</small>{v.name}<em lang="en">{v.en}</em></button>)}
+          <small aria-hidden="true">0{i+1}</small><span>{v.name}</span><em lang="en">{v.en}</em></button>)}
       </div><div id="prints" aria-hidden="true">{[0,1,2,3,4].map(i=><div key={i} className={preview===i?'visible':''}/>)}</div></div>
       <div className="directory-end">
         <button id="observatory" onClick={()=>{directory.current?.close();api.sky()}}>
