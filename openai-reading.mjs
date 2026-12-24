@@ -184,7 +184,7 @@ export function createReflection({key, model, request = fetch, warn = console.wa
   async function execute(snapshot,observe){
     const {body,parser:plan}=snapshot;
     const started=performance.now();
-    let status,usage,outcome='network';
+    let status,usage,answer,outcome='network';
     try{
       const response = await request('https://api.openai.com/v1/responses', {
         method:'POST', redirect:'error', signal:AbortSignal.timeout(plan ? 150000 : 12000),
@@ -208,9 +208,12 @@ export function createReflection({key, model, request = fetch, warn = console.wa
       const result = await response.json();
       usage=result.usage;
       const message = result.output?.find(item => item.type === 'message' && item.role === 'assistant');
+      // Capture only assistant output, never headers, provider errors or reasoning.
+      const part=message?.content?.[0];
+      if(part?.type==='output_text'&&typeof part.text==='string')answer=part.text;
       if (result.status !== 'completed' || message?.content?.length !== 1
-        || message.content[0].type !== 'output_text') return null;
-      const value = JSON.parse(message.content[0].text);
+        || answer===undefined) return null;
+      const value = JSON.parse(answer);
       const {passage, question} = value;
       if (!validText(passage, 500) || !validText(question, 180) || !question.trim().endsWith('?')) return null;
       const extra=plan ? readDetails(value,plan) : {};
@@ -233,7 +236,7 @@ export function createReflection({key, model, request = fetch, warn = console.wa
       return null;
     }finally{
       if(observe)observe({model:JSON.parse(body).model,status,outcome,usage,
-        elapsed:Math.round(performance.now()-started)},snapshot);
+        elapsed:Math.round(performance.now()-started)},snapshot,answer);
     }
   }
   reflect.replay=execute;

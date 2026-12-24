@@ -676,7 +676,7 @@ test('an admin can replay encrypted requests after restart, with metered calls a
   const before=(await post('/guest/press/usage')).usage;
   await new Promise(resolve=>first.close(resolve));
   url=await listen(t,server('other-model'));
-  for(const op of ['regenerate','calls'])assert.equal((await post('/admin/'+op)).status,401);
+  for(const op of ['regenerate','calls','exchange'])assert.equal((await post('/admin/'+op)).status,401);
   await post('/admin/login',{key:adminKey});
   const rows=(await post('/admin/events')).rows.reverse();
   assert.equal(rows.length,4);
@@ -717,7 +717,24 @@ test('an admin can replay encrypted requests after restart, with metered calls a
   assert.equal(calls.rows[1].outcome,'invalid');
   assert.equal(calls.rows[2].status,500);
   assert.equal(calls.rows[2].total,null);
-  assert.doesNotMatch(readFileSync(usageFile,'utf8'),/가상 발표|새로운 만남|only-for-test|instructions/);
+  assert.doesNotMatch(JSON.stringify(calls),/가상 발표|새로운 만남|instructions|뜻밖의 제안/);
+  for(const [index,call] of [...calls.rows].reverse().entries()){
+    if(call.scope==='oracle'){
+      assert.equal(call.exchange,null);
+      continue;
+    }
+    const detail=await post('/admin/exchange',{ref:call.exchange});
+    assert.equal(detail.request,sent[index]);
+    const expected=manuscript(JSON.parse(sent[index]));
+    if(index>=4)expected.passage='새로운 만남이 기다리고 있어요.';
+    assert.equal(detail.answer,JSON.stringify(expected));
+    assert.doesNotMatch(JSON.stringify(detail),/only-for-test|Authorization|parser/);
+  }
+  assert.equal((await post('/admin/exchange',{ref})).error,'STALE');
+  assert.equal((await post('/admin/exchange',{ref:records[3].ticket})).error,'STALE');
+  assert.equal((await post('/admin/exchange',{ref:1})).status,400);
+  assert.equal(sent.length,11);
+  assert.doesNotMatch(readFileSync(usageFile,'utf8'),/가상 발표|새로운 만남|only-for-test|instructions|뜻밖의 제안/);
   now=new Date(+now+86400000);
   await post('/admin/login',{key:adminKey});
   assert.equal((await post('/admin/calls')).totals.calls,0);
@@ -725,6 +742,7 @@ test('an admin can replay encrypted requests after restart, with metered calls a
   now=new Date(+now+89*86400000);
   await post('/admin/login',{key:adminKey});
   assert.equal((await post('/admin/calls',{days:90})).totals.calls,0);
+  assert.equal((await post('/admin/exchange',{ref:calls.rows.at(-1).exchange})).error,'STALE');
   assert.equal((await post('/admin/regenerate',{ref,version:2})).error,'STALE');
   assert.equal((await post('/guest/press/update',{ticket:records[3].ticket,version:0})).reflection,undefined);
 });

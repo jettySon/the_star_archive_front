@@ -101,6 +101,7 @@ export function pressLedger({usageFile=':memory:',clock=()=>new Date()}){
     const {target,scope,offset=0}=body;
     if(!Number.isSafeInteger(offset)||offset<0)return {error:'INVALID'};
     if(op==='calls')return archive.calls(body,day,pageSize);
+    if(op==='exchange')return archive.exchange(body.ref);
     if(op==='events')return page(history(null,offset));
     if(op==='list'){
       // Old allowance rows have no timestamp. Never infer one from a migration.

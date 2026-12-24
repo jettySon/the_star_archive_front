@@ -39,7 +39,7 @@ export function adminPanel({adminKey,publicOrigin,clock=()=>new Date()},ledger,r
       return res.writeHead(200,{'Content-Type':type+'; charset=utf-8'}).end(data);
     }
     const json=(status,body={})=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(body));
-    const op=/^\/admin\/(login|logout|list|events|detail|reset|block|unblock|calls|regenerate)$/.exec(req.url)?.[1];
+    const op=/^\/admin\/(login|logout|list|events|detail|reset|block|unblock|calls|exchange|regenerate)$/.exec(req.url)?.[1];
     if(!op||req.method!=='POST')return json(404);
     if(req.headers['content-type']!=='application/json')return json(415);
     const token=req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith(cookie+'='))?.slice(cookie.length+1);

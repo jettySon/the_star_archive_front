@@ -131,6 +131,17 @@ test('logo buttons on covers, the directory and the birth form all open the dail
   await homeFrom('.reader[open]');
 });
 
+test('the directory observatory button opens the sky without starting a reading',async t=>{
+  const {find,wait,calls}=await open(t);
+  find('#contents').click();
+  const button=await wait('#directory[open] #observatory');
+  assert.equal(button.textContent.trim(),'천문관');
+  button.click();
+  await wait('.sky-room');
+  assert.equal(find('#directory').open,false);
+  assert.equal(calls.length,0);
+});
+
 test('home on a pending report leaves the spread and keeps the saved draw',async t=>{
   const {find,wait,w}=await reachDeck(t,'annual');
   w.fetch=()=>new Promise(()=>{});
@@ -511,11 +522,21 @@ test('a failed reading shows no canned prose and can be retried with the same ca
 });
 test('the letter sends the question with its three positions and only reopens the answer',async t=>{
   const {w,find,fill,wait,doc,calls}=await open(t,'oracle');
-  assert.match(find('#letterNote').textContent,/질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요/);
+  assert.match(find('#letterNote').textContent,/개인정보는 빼 주세요/);
+  assert.doesNotMatch(find('#letterNote').textContent,/외부|90일|암호화/);
   const prompt='새로운 취미를 시작할까요?';
   await fill('#question',prompt);
+  assert.equal(find('#letterPolicy').open,false);
+  find('#policyOpen').click();
+  const policy=await wait('#letterPolicy[open]');
+  assert.match(policy.textContent,/질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요/);
+  assert.match(policy.textContent,/암호화.*90일.*관리자 화면에는 질문과 답변을 표시하지 않아요/);
+  policy.querySelector('button').click();
+  assert.equal(find('#question').value,prompt);
+  assert.equal(calls.length,0);
   find('#questionForm').requestSubmit();
   await wait('.reader[open]');
+  assert.doesNotMatch(find('.reader-intro').textContent,/관리자가 열람/);
   await fill('#reader-who','가상 독자');
   await fill('#reader-birth','19970412');
   await fill('#reader-clock','1540');

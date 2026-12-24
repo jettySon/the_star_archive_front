@@ -90,7 +90,11 @@ export function createPressReflection(origin, reflect, content, {
     refreshing.add(ref);
     inFlight++;
     try{
-      const value=await reflect.replay(row.snapshot,meta=>ledger.archive.observe(row.address,row.scope,'refresh',meta));
+      const value=await reflect.replay(row.snapshot,(meta,_,answer)=>{
+        // Earlier requests were kept for replay only, even if refreshed now.
+        const exchange=row.snapshot.inspectable?{request:row.snapshot.body,answer,ref}:undefined;
+        ledger.archive.observe(row.address,row.scope,'refresh',meta,exchange);
+      });
       if(value===readingPaused){pause();return {error:'PAUSED'}}
       if(!validReflection(kind,value))return {error:'FAILED'};
       ledger.maintain();
@@ -175,9 +179,9 @@ export function createPressReflection(origin, reflect, content, {
     try{
       if(!cached)inFlight++;
       let snapshot;
-      const observe=(meta,original)=>{
-        ledger.archive.observe(address,scope,'read',meta);
-        if(meta.outcome==='ok')snapshot=original;
+      const observe=(meta,original,answer)=>{
+        ledger.archive.observe(address,scope,'read',meta,{request:original?.body,answer});
+        if(meta.outcome==='ok'&&original)snapshot={...original,inspectable:!oracle};
       };
       const task=cached??assemble(origin,body,reflect,content,observe)
         .then(value=>{

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createPressServer} from '../press-http.mjs';
+import {pressLedger} from '../press-ledger.mjs';
 
 const origin='https://archive.example',actor='192.0.2.80',visitor='2001:db8::a';
 const cards=Array.from({length:13},(_,i)=>({id:'MA'+String(i).padStart(2,'0'),reversed:false}));
@@ -65,6 +66,11 @@ test('admin requires opt-in, same origin, a bounded login and an unexpired IP-bo
   const {key,send,admin,login}=await start(t,{clock:()=>now});
   const page=await send('/admin');
   assert.equal(page.status,200);
+  for(const variant of ['stack','wide','32']){
+    const asset='/press-assets/press/observatory-'+variant+'.svg';
+    assert.ok(page.text.includes(asset));
+    assert.equal((await send(asset)).status,200);
+  }
   assert.ok(!page.text.includes(key));
   assert.equal(page.headers['cache-control'],'no-store');
   for(const op of ['list','events','detail','reset','block','unblock'])assert.equal((await admin(op)).status,401);
@@ -167,4 +173,69 @@ test('pending readings cannot race a refund or return results after a block',asy
   }finally{release.resolve()}
   assert.equal((await reading).status,403);
   assert.deepEqual((await admin('detail',{target:visitor})).data.usage,[]);
+});
+
+test('a replay-only record stays private when refreshed after the admin viewer is enabled',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'star-legacy-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const usageFile=join(dir,'archive.sqlite');
+  const ledger=pressLedger({usageFile});
+  const snapshot={body:'{"instructions":"이전 요청"}',parser:{}};
+  const address=ledger.identify(visitor);
+  const meta={model:'test',status:200,outcome:'ok',elapsed:10};
+  ledger.archive.observe(address,'life','read',meta);
+  ledger.charge(address,'life',null,1,snapshot);
+  ledger.close();
+  const mock=async()=>null;
+  mock.replay=async(original,observe)=>{
+    assert.deepEqual(original,snapshot);
+    observe(meta,original,'이전 요청의 새 답변');
+    return reflect({cards:Array(7).fill({})});
+  };
+  const {login,admin}=await start(t,{usageFile,reflect:mock});
+  await login();
+  const {ref}=(await admin('events')).data.rows[0];
+  assert.equal((await admin('regenerate',{ref,version:0})).status,200);
+  assert.deepEqual((await admin('calls',{days:7})).data.rows.map(r=>r.exchange),[null,null]);
+  assert.equal((await admin('exchange',{ref})).data.error,'STALE');
+});
+
+test('API bodies need a live admin session and expire with the initial reading even after a refresh',async t=>{
+  let now=new Date('2026-12-01T02:00:00Z');
+  const request='{"instructions":"가상 요청"}';
+  const mock=async(input,observe)=>{
+    const failed=input.fortuneType==='FORTUNA';
+    observe({model:'test',status:failed?500:200,outcome:failed?'http':'ok',elapsed:10},
+      {body:request},failed?undefined:'가상 답변');
+    return failed?null:reflect(input);
+  };
+  mock.replay=async(snapshot,observe)=>{
+    observe({model:'test',status:200,outcome:'ok',elapsed:20},snapshot,'갱신 답변');
+    return reflect({cards:[{}]});
+  };
+  const {read,login,admin,send}=await start(t,{reflect:mock,clock:()=>now});
+  await read('FORTUNA');
+  await read();
+  await login();
+  const [first,failure]=(await admin('calls')).data.rows;
+  const inspect=call=>admin('exchange',{ref:call.exchange});
+  assert.equal((await inspect(failure)).data.answer,null);
+  assert.equal((await inspect(failure)).data.request,request);
+  const original=await inspect(first);
+  assert.equal(original.headers['cache-control'],'no-store');
+  assert.equal(original.data.answer,'가상 답변');
+  assert.equal((await send('/admin/exchange',{ref:first.exchange},visitor)).status,401);
+  const {ref}=(await admin('events')).data.rows[0];
+  now=new Date(+now+89*86400000);
+  assert.equal((await inspect(first)).status,401);
+  await login();
+  assert.equal((await admin('regenerate',{ref,version:0})).status,200);
+  const [refresh]=(await admin('calls')).data.rows;
+  assert.equal((await inspect(refresh)).data.answer,'갱신 답변');
+  assert.equal((await inspect(first)).data.answer,'가상 답변');
+  now=new Date(+now+86400000);
+  await login();
+  assert.equal((await inspect(refresh)).data.error,'STALE');
+  assert.equal((await inspect(first)).data.error,'STALE');
+  assert.equal((await admin('calls',{days:7})).data.rows[0].exchange,null);
 });

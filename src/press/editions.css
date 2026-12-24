@@ -7,7 +7,6 @@
 #links{gap:2.4vw}
 #links button{min-height:44px}
 #links .active{font-weight:800}
-#observatory{font:inherit}
 @keyframes leaf{from{opacity:0;transform:perspective(900px) rotateY(calc(var(--turn,1)*7deg)) translateX(var(--shift))}to{opacity:1;transform:none}}
 /* Inside pages */
 .pages{max-width:1140px;margin:auto;padding:clamp(28px,6vh,90px) 4vw;text-align:center;outline:none;--accent:#922a16}
@@ -680,7 +679,12 @@ body.sky>header{display:none}
 .spread .daily-prose h3+p{margin-top:0}
 .spread .astro{gap:.75em 1.5em;flex-wrap:wrap}
 #letterNote{word-break:keep-all}
-#letterNote span{white-space:nowrap}
+#letterNote span{white-space:nowrap;margin-left:auto}
+#policyOpen{min-height:44px;margin-block:-7px;padding:0 .6em;color:#882e19;white-space:nowrap}
+#policyOpen:is(:hover,:focus-visible){background:#8a391b12;opacity:1}
+#letterPolicy{padding:clamp(18px,5vw,30px);font-family:var(--ko);line-height:1.75}
+#letterPolicy h2{margin:0;color:#842818;font-size:clamp(19px,5vw,24px)}
+#letterPolicy p:last-child{margin-bottom:0}
 :is(#daily-copy,#letter-copy) .press-wait button{font:inherit;color:#873219;text-decoration:underline;padding:.4em}
 @media print{
   .daily-prose h3{break-after:avoid}

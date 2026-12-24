@@ -146,7 +146,7 @@ function installNavigation(){
       if(box.querySelector('.profile-card,#person'))return {control:page==='home'?'#personal':'#user'};
     }
     if(modal){
-      const controls={'directory':'#contents','obs-guide':'.obs-help','day-export':'.day-end [data-action=save]'};
+      const controls={'directory':'#contents','letterPolicy':'#policyOpen','obs-guide':'.obs-help','day-export':'.day-end [data-action=save]'};
       if(modal.matches('.reader'))return {reader:true};
       if(modal.matches('.natal-picker'))return {control:modal.getAttribute('aria-label').includes('생년')?'.picker-open':'.picker-open[aria-label="태어난 시간 선택"]'};
       return {control:controls[modal.id]||controls[modal.className]};

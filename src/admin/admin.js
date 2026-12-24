@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const dialog=document.querySelector('dialog');
+const dialog=$('confirmation');
+const exchange=$('exchange');
 let tab='list',offset=0,detailOffset=0,selected,expiry,pending=false;
 let days=1,filterIP;
 const short=id=>'#'+id.slice(0,12);
@@ -38,6 +39,7 @@ function lock(){
   tab='list';
   offset=detailOffset=0;
   if(dialog.open)dialog.close();
+  clearExchange();
   $('ip').value=$('key').value='';
   $('listing').replaceChildren();
   $('detail').replaceChildren();
@@ -103,11 +105,16 @@ async function list(start=offset,mode=tab){
   tab=mode;
   for(const item of document.querySelectorAll('nav button')){
     item.setAttribute('aria-pressed',String(item.dataset.tab===tab));
-    if(item.dataset.tab==='blocked'&&!events&&!calls)item.textContent='차단 목록 '+data.blocks;
+    if(item.dataset.tab==='blocked'&&!events&&!calls)$('blocks').textContent=String(data.blocks);
   }
   const host=$('listing');
   host.replaceChildren();
   if(calls)usageSummary(host,data.totals);
+  if(!events&&!calls&&data.rows.length){
+    const heading=element('div',null,'addresses labels');
+    for(const title of ['IP 식별자','최근 활동','이용 횟수','접근 상태'])heading.append(element('span',title));
+    host.append(heading);
+  }
   if(!data.rows.length)empty(host,tab==='blocked'?'차단한 IP가 없습니다.':'표시할 내역이 없습니다.',
     calls?'이 기간에 완료된 API 요청이 없습니다.':events?'새로운 운세 이용과 관리자 조치가 여기에 표시됩니다.':'위에서 IP를 직접 조회할 수 있습니다.');
   for(const row of data.rows){
@@ -116,12 +123,17 @@ async function list(start=offset,mode=tab){
     b.append(element('code',short(row.address)));
     if(calls)callDetails(b,row);
     else if(events)b.append(element('span',description(row)),element('time',when(row.at)));
-    else b.append(element('span',row.since===null?'허용':'차단',row.since===null?'badge':'badge banned'),
-      element('time',row.last===null?'시각 미기록':when(row.last)),element('small','사용 '+row.used+'회'));
-    if(events){
+    else{
+      b.classList.add('addresses');
+      b.append(element('time',row.last===null?'시각 미기록':when(row.last)),element('span',number(row.used)+'회','used'),
+        element('span',row.since===null?'허용':'차단',row.since===null?'badge':'badge banned'));
+    }
+    if(events||calls){
       const line=element('div',null,'history');
       line.append(b);
-      refreshAction(line,row);
+      if(events)refreshAction(line,row);
+      else if(row.exchange)line.append(button('원문 보기',()=>showExchange(row),'inspect'));
+      else line.append(element('small',row.scope==='oracle'?'상담 비공개':'원문 없음'));
       host.append(line);
     }else host.append(b);
   }
@@ -131,7 +143,7 @@ async function list(start=offset,mode=tab){
   $('desk').hidden=$('logout').hidden=false;
   if(!selected){
     $('detail').replaceChildren();
-    empty($('detail'),'IP를 선택하세요.','운세별 사용 횟수를 확인하고 접근 권한을 변경할 수 있습니다.');
+    empty($('detail'),'IP 상세 정보','목록에서 IP를 선택하거나 주소를 조회해 주세요.');
   }
 }
 const number=n=>n==null?'미제공':n.toLocaleString('ko-KR');
@@ -149,18 +161,58 @@ function usageSummary(host,totals){
     item.append(element('small',title),element('b',number(value)));
     grid.append(item);
   }
-  host.append(options,grid,element('p','토큰 수를 제공한 '+number(totals.measured)+'건의 합계입니다. 재열람과 서버에서 재사용한 답변은 제외합니다.','note'));
+  host.append(options,grid,element('p','토큰 수가 제공된 '+number(totals.measured)+'건의 합계입니다. 고민 상담 원문은 비공개입니다.','note'));
+}
+function clearExchange(){
+  if(exchange.open)exchange.close();
+  $('exchange-text').replaceChildren();
+  $('exchange-info').textContent='';
+  $('answer-view').onclick=$('request-view').onclick=$('raw-view').onchange=null;
+}
+exchange.onclose=clearExchange;
+window.addEventListener('pagehide',clearExchange);
+function formatted(text){
+  try{return JSON.stringify(JSON.parse(text),null,2)}
+  catch{return text}
+}
+async function showExchange(row){
+  const data=await api('exchange',{ref:row.exchange});
+  if($('desk').hidden||!data.expiresIn)return;
+  const host=$('exchange-text'),raw=$('raw-view');
+  $('exchange-info').textContent=[label(row.scope),row.operation==='refresh'?'갱신':'최초 요청',
+    when(row.at),row.model,row.status?'HTTP '+row.status:'연결 오류'].join(' · ');
+  raw.checked=false;
+  function render(request){
+    $('request-view').setAttribute('aria-pressed',String(request));
+    $('answer-view').setAttribute('aria-pressed',String(!request));
+    const text=request?data.request:data.answer;
+    raw.disabled=text===null;
+    host.replaceChildren();
+    if(text===null)empty(host,'모델 답변이 없습니다.','오류 응답 본문은 보관하지 않습니다.');
+    else if(request&&!raw.checked){
+      const {instructions,input,...settings}=JSON.parse(text);
+      host.append(element('h3','입력 데이터'),element('pre',formatted(input)),
+        element('h3','모델 지시문'),element('pre',instructions),
+        element('h3','모델 설정과 응답 형식'),element('pre',JSON.stringify(settings,null,2)));
+    }else host.append(element('pre',raw.checked?text:formatted(text)));
+    host.scrollTop=0;
+    raw.onchange=()=>render(request);
+  }
+  $('answer-view').onclick=()=>render(false);
+  $('request-view').onclick=()=>render(true);
+  render(data.answer===null);
+  exchange.showModal();
 }
 function callDetails(b,row){
   b.classList.add('call');
   const result={ok:'성공',quota:'잔액 부족',network:'연결 오류',http:'요청 오류',invalid:'응답 오류'}[row.outcome];
-  b.append(element('span',label(row.scope)+(row.operation==='refresh'?' · 갱신':' · 최초 요청')),
-    element('time',when(row.at)),element('b',result+(row.status?' · '+row.status:''),row.outcome==='ok'?'badge':'badge banned'),
-    element('small',row.model+' · '+(row.elapsed/1000).toFixed(1)+'초'),
+  b.append(element('b',result+(row.status?' · '+row.status:''),row.outcome==='ok'?'badge':'badge banned'),
+    element('span',label(row.scope)+(row.operation==='refresh'?' · 갱신':' · 최초 요청')),
     element('b',row.total==null?'토큰 미제공':number(row.total)+' 토큰'),
+    element('time',when(row.at)),element('small',row.model+' · '+(row.elapsed/1000).toFixed(1)+'초'),
     element('small','입력 '+number(row.input)+' · 출력 '+number(row.output)));
   if(row.cached!=null||row.reasoning!=null)
-    b.append(element('small','입력 중 캐시 '+number(row.cached)+' · 출력 중 추론 '+number(row.reasoning),'breakdown'));
+    b.append(element('small','캐시 '+number(row.cached)+' · 추론 '+number(row.reasoning)));
 }
 function refreshAction(line,row){
   if(row.action!=='read')return;
@@ -222,12 +274,13 @@ async function detail(target,start=0,focus=false){
   const action=button(blocked?'차단 해제':'접근 차단',()=>ask(blocked?'unblock':'block'),blocked?'':'danger');
   action.disabled=data.self;
   top.append(element('h2',short(data.address)),action);
-  host.replaceChildren(top,element('p',data.self?'현재 접속한 IP입니다.':blocked?when(data.since)+'부터 접근 차단 중':'접근 허용 중','note'));
+  const status=element('p',data.self?'현재 접속한 IP입니다.':blocked?when(data.since)+'부터 접근 차단 중':'접근 허용 중','note');
+  host.replaceChildren(top,status);
   if(data.input)host.append(element('code',data.input));
-  const head=element('div',null,'line');
+  const head=element('div',null,'line section-title');
   head.append(element('strong','운세별 사용 횟수'));
   if(data.usage.length)head.append(button('전체 초기화',()=>ask('reset','all')));
-  host.append(element('h3',data.day+' 기준'),head);
+  host.append(head,element('p',data.day+' 기준','note'));
   if(!data.usage.length)host.append(element('p','현재 차감된 횟수가 없습니다.','note'));
   for(const {scope,used} of data.usage){
     const line=element('div',null,'line');
@@ -236,7 +289,7 @@ async function detail(target,start=0,focus=false){
     line.append(element('span',label(scope)),element('b',used+'회'),reset);
     host.append(line);
   }
-  const activity=element('div',null,'line');
+  const activity=element('div',null,'line section-title');
   activity.append(element('strong','이용 및 관리 이력'),button('이 IP의 API 이력',async()=>{
     filterIP=data.address;
     days=90;
@@ -252,10 +305,15 @@ async function detail(target,start=0,focus=false){
     host.append(line);
   }
   pager(host,start,data,n=>detail(data.address,n));
+  host.append(button('목록으로 돌아가기',()=>{
+    const active=document.querySelector('nav [aria-pressed=true]');
+    active.focus({preventScroll:true});
+    active.closest('.sheet').scrollIntoView({block:'start'});
+  },'to-list'));
   if(focus){
     $('ip').value='';
     host.focus({preventScroll:true});
-    host.scrollIntoView({block:'nearest'});
+    host.scrollIntoView({block:matchMedia('(max-width:900px)').matches?'start':'nearest'});
   }
 }
 $('login').onsubmit=e=>{

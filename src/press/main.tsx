@@ -334,6 +334,7 @@ function Press(){
   const [question,write]=useState(''),[warning,warn]=useState('');
   const [opening,setOpening]=useState(false);
   const directory=useRef<HTMLDialogElement>(null),timer=useRef<number|undefined>(undefined);
+  const policy=useRef<HTMLDialogElement>(null);
   const origin=useRef<{x:number;y:number;id:number}|null>(null);
   const {index,date,year}=cover,e=editions[index];
   const direction=useRef(1);
@@ -521,9 +522,11 @@ function Press(){
           <textarea id="question" maxLength={160} autoComplete="off" required aria-describedby="letterNote warning"
             aria-invalid={!!warning} placeholder="새로운 일을 시작해도 좋을까요?" value={question} readOnly={opening}
             onChange={ev=>{write(ev.target.value);warn('')}}/>
-          <div id="letterNote">{document.body.dataset.gpt==='enabled'
-            ?'질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요. 관리자 재요청을 위해 질문을 포함한 요청과 갱신 결과를 서버에 암호화해 최대 90일 보관해요. 개인정보는 빼 주세요.'
-            :'질문 원문은 저장하지 않아요.'}<span>{question.length} / 160</span></div>
+          <div id="letterNote">개인정보는 빼 주세요.
+            <button id="policyOpen" type="button" aria-haspopup="dialog" aria-controls="letterPolicy"
+              disabled={opening} onClick={()=>policy.current?.showModal()}>보관 정책</button>
+            <span>{question.length} / 160</span>
+          </div>
           <div className="letter-count">무료 상담 {cover.remaining}회 남음 · 총 {cover.limit}회</div>
           <p role="alert" id="warning">{warning}</p></>}{ticket}
         </form>}
@@ -538,6 +541,17 @@ function Press(){
     <div className={opening&&index===0?(cover.postmark?'departing':'turning-leaf'):''}><div className="shadow-disc" aria-hidden="true"/></div>
     {reader&&<ReaderProof api={api} edition={e.name} name={cover.name} date={cover.birth} today={cover.date}
       design={reader} onBack={()=>showReader(undefined)} onHome={()=>{showReader(undefined);home()}}/>}
+    {index===3&&<dialog id="letterPolicy" ref={policy} aria-labelledby="policyTitle">
+      <div className="row">
+        <h2 id="policyTitle">고민 상담 보관 정책</h2>
+        <button type="button" className="press-close" aria-label="닫기" onClick={()=>policy.current?.close()}><i aria-hidden="true"/></button>
+      </div>
+      {document.body.dataset.gpt==='enabled'?<>
+        <p>답신을 요청하면 질문과 카드, 천체 위치를 외부 운세 해석 서비스로 보내요.</p>
+        <p>같은 카드로 다시 요청할 수 있도록 질문을 포함한 요청 원문과 갱신한 답변을 서버에 암호화해 최대 90일간 보관해요.</p>
+        <p>관리자 화면에는 질문과 답변을 표시하지 않아요. 이 브라우저에서 기록을 지워도 서버 보관 기간은 그대로예요.</p>
+      </>:<p>이 모드에서는 질문을 외부로 보내거나 저장하지 않아요.</p>}
+    </dialog>}
     <dialog id="directory" aria-label="목차" ref={directory}>
       <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" className="press-close" onClick={()=>directory.current?.close()}>닫기<i aria-hidden="true"/></button></div>
       <div className="directory-body"><div className="sections">
@@ -546,7 +560,10 @@ function Press(){
           onClick={()=>{directory.current?.close();if(i===4)api.historyList();else{go(i);requestAnimationFrame(()=>document.getElementById(i===3?'question':'admit')?.focus({preventScroll:true}))}}}>
           <small>0{i+1}</small>{v.name}<em lang="en">{v.en}</em></button>)}
       </div><div id="prints" aria-hidden="true">{[0,1,2,3,4].map(i=><div key={i} className={preview===i?'visible':''}/>)}</div></div>
-      <div className="directory-end"><button id="observatory" onClick={()=>{directory.current?.close();api.sky()}}>천문관 ↗</button>
+      <div className="directory-end">
+        <button id="observatory" onClick={()=>{directory.current?.close();api.sky()}}>
+          <img src={asset('press/observatory-32.svg')} width="32" height="32" alt=""/>천문관
+        </button>
         <img loading="lazy" src={asset('press/orbit.webp')} width="52" alt=""/><span>SEOUL · KST</span></div>
     </dialog>
   </>;

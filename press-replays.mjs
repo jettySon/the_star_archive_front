@@ -27,7 +27,12 @@ export function readingArchive(db,file,clock){
       operation TEXT NOT NULL, model TEXT NOT NULL, status INTEGER, outcome TEXT NOT NULL,
       elapsed INTEGER NOT NULL, input INTEGER, output INTEGER, total INTEGER, cached INTEGER, reasoning INTEGER);
     CREATE INDEX IF NOT EXISTS api_call_time ON api_calls(at);
-    CREATE INDEX IF NOT EXISTS api_call_owner ON api_calls(address,at);`);
+    CREATE INDEX IF NOT EXISTS api_call_owner ON api_calls(address,at);
+    CREATE TABLE IF NOT EXISTS api_exchanges(
+      call_id INTEGER PRIMARY KEY REFERENCES api_calls(id) ON DELETE CASCADE,
+      ref TEXT UNIQUE NOT NULL, content BLOB NOT NULL,
+      replay_ref TEXT REFERENCES reading_replays(ref) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS exchange_replay ON api_exchanges(replay_ref);`);
   const key=storageKey(file);
   function seal(context,data){
     const nonce=randomBytes(12);
@@ -66,11 +71,26 @@ export function readingArchive(db,file,clock){
         .get(digest(ticket),version);
       if(row)return {version:row.version,reflection:open(row.ref+'/'+row.version,row.latest)};
     },
-    observe(address,scope,operation,{model,status,outcome,elapsed,usage}){
+    observe(address,scope,operation,{model,status,outcome,elapsed,usage},exchange){
       const input=count(usage?.input_tokens),output=count(usage?.output_tokens);
       const total=count(usage?.total_tokens)??(input!==null&&output!==null?input+output:null);
-      insert.run(clock().getTime(),address,scope,operation,model,status??null,outcome,elapsed,input,output,total,
+      const call=insert.run(clock().getTime(),address,scope,operation,model,status??null,outcome,elapsed,input,output,total,
         count(usage?.input_tokens_details?.cached_tokens),count(usage?.output_tokens_details?.reasoning_tokens));
+      // Consultation answers can repeat the question. Keep both out of the admin archive.
+      if(scope==='oracle'||typeof exchange?.request!=='string')return;
+      const {request,answer,ref=null}=exchange;
+      const id=randomUUID();
+      // A replay may have expired while the API was responding. Keep only its metrics in that case.
+      db.prepare(`INSERT INTO api_exchanges(call_id,ref,content,replay_ref)
+        SELECT ?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM reading_replays WHERE ref=?)`)
+        .run(call.lastInsertRowid,id,seal('exchange/'+id,{request,answer:answer??null}),ref,ref,ref);
+    },
+    exchange(ref){
+      if(typeof ref!=='string')return {error:'INVALID'};
+      const row=db.prepare(`SELECT content FROM api_exchanges JOIN api_calls ON call_id=id
+        WHERE ref=? AND scope!='oracle'`).get(ref);
+      if(!row)return {error:'STALE'};
+      return open('exchange/'+ref,row.content);
     },
     calls({days=1,offset=0,address},day,size){
       if(![1,7,90].includes(days)||(address!==undefined&&(typeof address!=='string'||!/^[a-f0-9]{64}$/.test(address))))
@@ -80,7 +100,9 @@ export function readingArchive(db,file,clock){
       const args=address?[since,address]:[since];
       const totals=db.prepare(`SELECT count(*) AS calls,count(total) AS measured,sum(total) AS total,
         sum(input) AS input,sum(output) AS output,count(*) FILTER(WHERE outcome!='ok') AS failed`+where).get(...args);
-      const rows=db.prepare('SELECT *'+where+' ORDER BY id DESC LIMIT ? OFFSET ?').all(...args,size+1,offset);
+      const rows=db.prepare(`SELECT api_calls.*,
+        (SELECT ref FROM api_exchanges WHERE call_id=api_calls.id) AS exchange`+
+        where+' ORDER BY id DESC LIMIT ? OFFSET ?').all(...args,size+1,offset);
       return {totals,rows:rows.slice(0,size),more:rows.length>size};
     }
   };

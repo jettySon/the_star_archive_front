@@ -156,7 +156,10 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
                 <img src={api.asset('titles/my.svg')} alt=""/>
                 <span><img src={api.asset('titles/heavens.svg')} alt=""/><i aria-hidden="true"/></span>
               </h1>:<h1 id="reader-title">나의 하늘<span>.</span></h1>}
-              <div className="reader-intro">{document.body.dataset.gpt==='enabled'?'출생 정보는 이 기기에 두고, 계산한 천체 위치만 외부로 보내요.':card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
+              <div className="reader-intro">{document.body.dataset.gpt==='enabled'?<>
+                출생 정보는 이 기기에 두고, 계산한 천체 위치와 카드를 외부로 보내요.
+                {edition!=='고민 상담'&&' 운세 요청과 답변은 최대 90일간 암호화해 보관하며 관리자가 열람할 수 있어요.'}
+              </>:card?'태어난 날의 별을 새겨 나만의 열람증을 만들어요.':dial?'당신이 태어난 날의 하늘을 기록합니다.':'태어난 날의 하늘에 오늘의 별을 포개어 보세요.'}</div>
               <div className="reader-lines">
                 <label><span>{dial&&<i aria-hidden="true">I</i>}이름</span>
                   <input id="reader-who" aria-describedby="reader-hint" required maxLength={12} placeholder="별명도 좋아요" value={who}
