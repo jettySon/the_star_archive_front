@@ -61,7 +61,7 @@ footer{height:64px;margin:0 2.6vw;font-size:clamp(14px,1vw,18px)}.cycle,.dateMoo
 @media(max-width:760px){.tools{gap:15px 12px;flex-wrap:wrap;justify-content:center}.tools .plate{min-width:211px;max-width:265px}.tools button{min-height:44px}.spread h2{font-size:clamp(28px,8vw,40px)}}
 @media print{.tools{display:none!important}}
 /* The reader's card */
-#modal:has(#person),#modal:has(.profile-card,.reading-archive){
+#modal:has(#person),#modal:has(.profile-card,.reading-archive,.pause-slot){
   width:min(476px,93vw);max-height:94svh;padding:clamp(22px,4vw,40px);
   border:1px solid #695138;outline:3px double #98704e88;outline-offset:-10px;
   background:linear-gradient(125deg,#fff7e6ed,#f5e1c1ef),url(assets/grain.svg),var(--paper);
@@ -87,12 +87,12 @@ footer{height:64px;margin:0 2.6vw;font-size:clamp(14px,1vw,18px)}.cycle,.dateMoo
 #person #birth-time:disabled{opacity:.45}
 .profile-actions{align-items:center}
 #cancel-edit{flex:0 0 26%;min-height:46px;border:1px solid #856d52}
-#modal:has(.profile-card,.reading-archive){
+#modal:has(.profile-card,.reading-archive,.pause-slot){
   --margin:clamp(22px,7vw,36px);padding:0;border-color:#755639;outline:none;
   background:linear-gradient(112deg,#fff7e5e0,#f5e5c9db),url(assets/grain.svg),var(--paper);
   animation:printin .28s ease-out
 }
-#modal:has(.profile-card,.reading-archive) .close{
+#modal:has(.profile-card,.reading-archive,.pause-slot) .close{
   color:#ffebc6;display:grid;place-items:center;
   height:44px;width:44px;font-size:18px
 }
@@ -297,3 +297,34 @@ footer{height:64px;margin:0 2.6vw;font-size:clamp(14px,1vw,18px)}.cycle,.dateMoo
   .sky-notes .guide{font-size:11px}
   .sky-ticket{font-size:16px;min-width:220px;padding:13px 20px}
 }
+
+/* An intermission in the reading room */
+#modal:has(.pause-slot){width:min(440px,92vw)}
+.reading-pause{
+  margin:0 auto;width:min(100%,440px);text-align:center;color:#352416;
+  background:linear-gradient(112deg,#fff7e5,#f5e5c9);
+  border:1px solid #86694d;box-shadow:0 8px 30px #432b1115;word-break:keep-all;
+}
+.pause-sky{
+  position:relative;display:grid;place-items:center;padding:16px 0;color:#f2d291;
+  background-color:#102e33;
+  background-image:linear-gradient(#061d29a1,#06232bd9),var(--pause-sky);
+  background-size:cover,145% auto;background-position:center,center 23%;
+  border-bottom:3px double #e5bd7d;
+}
+.pause-sky:before{content:'';position:absolute;inset:8px 8px 0;border:1px solid #e2c18288;border-bottom:0}
+.reading-pause .pause-sky svg{width:min(66%,258px);height:auto}
+.reading-pause .pause-copy{padding:clamp(22px,4svh,34px) 14px}
+.reading-pause .pause-copy h2{margin:0;color:#302018;font:700 clamp(24px,5vw,32px)/1.35 var(--ko);letter-spacing:-.05em}
+.reading-pause .pause-copy p{margin:14px 0 22px;color:#614832;font:400 clamp(13px,3.6vw,16px)/1.8 var(--ko);letter-spacing:-.03em;text-align:center}
+.reading-pause .pause-copy .pause-history{
+  display:inline-flex;justify-content:center;align-items:center;gap:10px;min-height:48px;
+  border:1px solid #103232;outline:1px solid #e2c18288;outline-offset:-5px;
+  background:#103232;color:#ffefc9;font:600 16px var(--ko);padding:10px 30px;cursor:pointer;
+}
+.reading-pause .pause-history svg{width:21px;height:21px}
+.reading-pause .pause-copy .pause-history:hover{background:#204648}
+.reading-pause .pause-copy .pause-history:focus-visible{outline:2px solid #983519;outline-offset:4px}
+#modal:has(.pause-slot) .close:focus-visible{outline:1px solid #f2d291}
+@media(max-height:500px){.reading-pause .pause-sky svg{height:65px}}
+@media(prefers-reduced-motion:reduce){#modal:has(.pause-slot){animation:none}}

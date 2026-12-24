@@ -1,4 +1,6 @@
-import {Euler,Quaternion,Vector3} from 'three';
+import {Euler} from 'three/src/math/Euler.js';
+import {Quaternion} from 'three/src/math/Quaternion.js';
+import {Vector3} from 'three/src/math/Vector3.js';
 import {brightStars,constellationGroups} from '../stars.mjs';
 import {clearView,coast,observationProgress,turn} from './observatory-motion.mjs';
 import {latin,sectors} from './observatory-data.mjs';
@@ -156,7 +158,8 @@ export function mountGlobe(canvas,asset,select,onFirstRotation){
       plate.width=plate.height=352;
       const c=plate.getContext('2d');
       c.filter='grayscale(1) invert(1) contrast(145%) sepia(.78)';
-      c.drawImage(sprite,sign%4*362+5,Math.floor(sign/4)*362+5,352,352,0,0,352,352);
+      const scale=sprite.naturalWidth/1448;
+      c.drawImage(sprite,(sign%4*362+5)*scale,(Math.floor(sign/4)*362+5)*scale,352*scale,352*scale,0,0,352,352);
       c.filter='none';
       const fade=c.createRadialGradient(176,176,108,176,176,176);
       fade.addColorStop(0,'black');fade.addColorStop(1,'transparent');

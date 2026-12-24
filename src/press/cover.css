@@ -58,7 +58,7 @@ body:not(.home) #cover,.home>header,.home>#app{display:none}
 }
 #brand.identity{font-size:clamp(12px,1.1vw,18px)}
 .shadow-disc{pointer-events:none;position:fixed;inset:0;background:#090706;clip-path:circle(0 at 51% 37%);z-index:8;visibility:hidden}
-.departing .shadow-disc{visibility:visible;animation:totality .51s .29s both}
+.departing .shadow-disc{visibility:visible;animation:totality .3s .16s both}
 @keyframes totality{from{clip-path:circle(0 at 51% 37%)}to{clip-path:circle(150% at 51% 37%)}}
 /* Table of contents */
 #directory{inset:0;margin:0;padding:0;border:none;width:100%;max-width:none;height:100dvh;max-height:none}
@@ -300,9 +300,9 @@ body:has(#directory[open]){overflow:hidden}
   .silk-face{transition:rotate .32s,filter .28s}
   .silk-tab:is(:hover,:focus-visible) .silk-face{rotate:-1deg;filter:brightness(1.11)}
   .opening .reading-link{opacity:0;transition:opacity .3s .1s}
-  .opening .silk-face{animation:draw-tab .42s .2s ease-in forwards}
-  .opening .book-tie{animation:loosen .17s .18s both}
-  .opening .atlas-art{animation:atlas-open .55s .23s both}
+  .opening .silk-face{animation:draw-tab .25s .11s ease-in forwards}
+  .opening .book-tie{animation:loosen .1s .1s both}
+  .opening .atlas-art{animation:atlas-open .32s .13s both}
   @keyframes loosen{to{opacity:0}}
   @keyframes draw-tab{to{translate:145% 0;rotate:4deg;opacity:0}}
   @keyframes atlas-open{to{transform:translate(-12%,8%) scale(1.35);opacity:0}}

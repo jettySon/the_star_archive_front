@@ -1,4 +1,6 @@
-import {Euler,Quaternion,Vector3} from 'three';
+import {Euler} from 'three/src/math/Euler.js';
+import {Quaternion} from 'three/src/math/Quaternion.js';
+import {Vector3} from 'three/src/math/Vector3.js';
 
 const rad=Math.PI/180;
 export function turn(from,x,y){

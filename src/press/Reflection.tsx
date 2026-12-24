@@ -13,7 +13,8 @@ export type DetailedReading=Note & {
   connection:string;pair:string;sky:string[];details:Section[];fields?:Record<string,Section>;intersectionPair?:string;intersection?:string;letter:string;
 };
 
-export function ReadingStatus({retry,limited}:{retry?:()=>void;limited?:boolean}){
+export function ReadingStatus({retry,limited,paused}:{retry?:()=>void;limited?:boolean;paused?:boolean}){
+  if(paused)return <div className="pause-slot" ref={window.press.mountReadingPause}/>;
   return <div className="press-wait" role="status" aria-live="polite">
     {limited?<><strong>이미 확인한 운세예요.</strong>
       <button type="button" onClick={window.press.historyList}>읽은 기록 보기</button></>:retry?<><strong>해석을 불러오지 못했어요</strong><span>뽑은 카드는 그대로예요.</span>
@@ -41,7 +42,7 @@ export function useReportReading(request:Props|null,at:number){
   },[payload,attempt,record]);
   const reading=record?.gpt;
   const loading=enabled&&!reading&&finished!==attempt;
-  const status=reading||loading?null:<ReadingStatus limited={record?.limited} retry={enabled?()=>setAttempt(n=>n+1):undefined}/>;
+  const status=reading||loading?null:<ReadingStatus paused={record?.paused} limited={record?.limited} retry={enabled?()=>setAttempt(n=>n+1):undefined}/>;
   return {reading,status,loading};
 }
 

@@ -20,18 +20,22 @@ import {loadHistory,saveReading,validReflection,clearHistory} from './history.mj
 import type {DetailedReading} from './Reflection';
 import {readingChart,chartPhase} from './reading-chart.mjs';
 import {questionPolicy} from '../question-policy.mjs';
+import {coverImage} from './cover-images.mjs';
 
-type Cover={index:number;name:string;birth:string;year:string;date:string;shadow:string;moon:string;
+declare const firstCover:typeof import('./first-cover');
+
+type Cover={index:number;name:string;birth:string;year:string;date:string;shadow:string;moon:string;paused:boolean;
   letters:string[];title:string;deck:string;caption:string;postmark:string;remaining:number;limit:number;annualYears:number[];savedYears:number[]};
 declare global {
   interface Window {
     press:{snapshot:()=>Cover;refreshUsage:()=>Promise<void>;restoreProfile:()=>void;profileNotice:()=>string;previewDaily:(sample:typeof dailySample&{previewLoading?:boolean})=>void;
       previewHistory:(sample:typeof dailySample,annual:SpreadRecord,life:SpreadRecord)=>void;
-      spreadRecord:(at:number)=>{gpt?:DetailedReading;limited?:boolean}|undefined;requestReading:(record:object,request:object)=>Promise<void>;
+      mountReadingPause:(host:HTMLDivElement|null)=>void;showReadingPause:()=>void;
+      spreadRecord:(at:number)=>{gpt?:DetailedReading;limited?:boolean;paused?:boolean}|undefined;requestReading:(record:object,request:object)=>Promise<void>;
       signFor:(d:string)=>{id:number;label:string};
       openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[];roles?:string[]}[];
-      asset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
-      selectEdition:(index:number)=>void;enter:()=>boolean;readLetter:(question:string,picks:number[],reversed:boolean[],at:number)=>void;
+      asset:(path:string)=>string;originalAsset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
+      selectEdition:(index:number)=>void;enter:()=>boolean;prepareEntry:()=>void;readLetter:(question:string,picks:number[],reversed:boolean[],at:number)=>void;
       profile:()=>void;backFromReading:()=>void;fromArchive:()=>boolean;returnToCover:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>boolean;chooseYear:(year:number)=>void};
   }
 }
@@ -193,40 +197,49 @@ function BrandProof(){
   </main>;
 }
 
+function upgradePrint(art:HTMLElement){
+  for(const [selector,name] of [['.offering','palm'],['.arc-face','crescent']]){
+    const image=art.querySelector<HTMLImageElement>(selector)!;
+    const {src,srcSet,sizes}=coverImage(name,asset);
+    if(srcSet&&sizes){
+      // Keep the inline print until the selected candidate is ready.
+      if(image.srcset===srcSet)continue;
+      image.fetchPriority='low';
+      image.sizes=sizes;
+      image.srcset=srcSet;
+    }else if(image.getAttribute('src')!==src)image.src=src;
+  }
+}
 function Arcana({date,moon,caption,open}:{date:string;moon:string;caption:string;open:()=>void}){
+  const host=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const art=firstCover.attach(host.current!,caption);
+    // Direct links also mount the hidden cover. Avoid fetching its large images.
+    if(!window.IntersectionObserver||!art.querySelector('img[src]'))return upgradePrint(art);
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting))return;
+      observer.disconnect();
+      upgradePrint(art);
+    });
+    observer.observe(art);
+    return ()=>observer.disconnect();
+  },[caption]);
   return <>
     <div className="issue">
       <b>오늘의 운세</b>
       <time dateTime={date}>{new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})}</time>
       <span><i className="lunar"><i/></i>{moon}</span>
     </div>
-    <svg className="script" viewBox="0 0 1200 300" aria-hidden="true">
-      <text x="20" y="257" textLength="1130" lengthAdjust="spacingAndGlyphs">Arcana</text>
-    </svg>
-    <div className="tableau">
-      <div className="solar"/>
-      <svg className="orbits" viewBox="0 0 1120 941" fill="none" aria-hidden="true">
-        <g stroke="#563417" strokeWidth=".9">
-          <ellipse cx="850" cy="338" rx="375" ry="74" transform="rotate(-5 850 338)"/>
-          <ellipse cx="850" cy="373" rx="315" ry="155" transform="rotate(-27 850 373)" strokeDasharray="3 5"/>
-          <circle cx="850" cy="357" r="322" strokeDasharray="2 6"/>
-          <path d="M850 0V756" strokeDasharray="3 5"/>
-        </g>
-        {[36,745].map(y=><path key={y} transform={'translate(850 '+y+')'} d="M0 -32L5 -5 27 0 5 5 0 32 -5 5 -27 0 -5 -5Z" fill="#a87838"/>)}
-      </svg>
-      <img className="offering" alt="" draggable={false} src={asset('press/palm.webp')}/>
-      <span className="contact" aria-hidden="true"/>
-      <button className="arc-card" aria-label={caption+' · 카드'} onClick={open}>
-        <img className="arc-face" alt="" draggable={false} src={asset('press/crescent.webp')}/>
-      </button>
-    </div>
+    <div ref={host} style={{display:'contents'}} onClick={ev=>{
+      if((ev.target as Element).closest('.arc-card'))open();
+    }}/>
   </>;
 }
 function Almanac({year}:{year:string}){
   return <div className="almanac" role="img" aria-label={year+'년 황도 12궁'}>
     {[...year].map((digit,i)=>i===1&&digit==='0'?
       <div className="zodiac" key={i}>
-        <img src={asset('press/sun-dial.webp')} alt=""/>
+        <img loading="lazy" src={asset('press/sun-dial.webp')} alt=""/>
         <svg viewBox="0 0 500 500">
           <circle cx="250" cy="250" r="246" fill="none" stroke="currentColor"/>
           <circle cx="250" cy="250" r="240" fill="none" stroke="currentColor" strokeDasharray="1 3.19" />
@@ -332,7 +345,8 @@ function Press(){
     direction.current=n>index?1:-1;
     api.selectEdition(n);
   }
-  useEffect(()=>{
+  // Apply a direct link before the browser paints or starts loading the daily cover.
+  useLayoutEffect(()=>{
     const present=(event:Event)=>setDaily((event as CustomEvent<DailyProps>).detail);
     const refresh=()=>{
       setDaily(undefined);
@@ -362,6 +376,9 @@ function Press(){
     window.addEventListener('press:reader',resumeReader);
     window.addEventListener('press:route',sync);
     api.sync();
+    const action=firstCover.takeIntent();
+    if(action==='open')enter();
+    else if(action)go(action==='next'?1:-1);
     if(view==='history')api.previewHistory(dailySample,sampleSpread(deck,true,Number(year)),sampleSpread(deck,false,Number(date.slice(0,4))));
     else if(view==='loading'||(view==='report'&&params.get('spread')==='daily'))api.previewDaily({...dailySample,previewLoading:view==='loading'});
     else if(view==='observatory'||view==='cards'||view==='report'){
@@ -397,6 +414,7 @@ function Press(){
   function openDirectory(){setPreview(index);directory.current?.showModal()}
   function enter(){
     if(timer.current!==undefined)return;
+    if(api.snapshot().paused){api.showReadingPause();return}
     const text=question.trim();
     if(index===3){
       if(!api.snapshot().remaining){api.historyList();return}
@@ -413,7 +431,11 @@ function Press(){
       }else if(!api.enter())showReader(proof??'b');
     };
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
-    else{setOpening(true);timer.current=window.setTimeout(finish,780)}
+    else{
+      api.prepareEntry();
+      setOpening(true);
+      timer.current=window.setTimeout(finish,460);
+    }
   }
   const ticket=<button id="admit" type={index===3?'submit':'button'} className={index===3?'impression':'impression tearable'} disabled={opening}
     data-plate={e.plate} aria-label={cover.caption} onClick={index===3?undefined:enter}>
@@ -453,13 +475,8 @@ function Press(){
         if(Math.abs(dx)>Math.max(40,Math.abs(ev.clientY-start.y)*1.5))go(index+(dx<0?1:-1));
       }}
       onPointerCancel={()=>origin.current=null}
-      onPointerMove={ev=>{
-        if(ev.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-        ev.currentTarget.style.setProperty('--tilt',(ev.clientX/innerWidth-.5)*2.5+'deg');
-        ev.currentTarget.style.setProperty('--drift',(ev.clientX/innerWidth-.5)*12+'px');
-        ev.currentTarget.style.setProperty('--rise',(ev.clientY/innerHeight-.5)*8+'px');
-      }}
-      onPointerLeave={ev=>{ev.currentTarget.style.removeProperty('--tilt');ev.currentTarget.style.removeProperty('--rise');ev.currentTarget.style.removeProperty('--drift')}}>
+      onPointerMove={ev=>firstCover.move(ev.currentTarget,ev.nativeEvent)}
+      onPointerLeave={ev=>firstCover.reset(ev.currentTarget)}>
 
       <div className="masthead">
         <button className="identity" aria-label="별도서관 홈" onClick={home}><Brand/></button>
@@ -468,7 +485,7 @@ function Press(){
           <button id="personal" disabled={opening} aria-label={cover.birth?'내 프로필 · '+cover.name:'내 프로필'}
             aria-haspopup="dialog" aria-controls="modal" onClick={api.profile}>
             {cover.birth?<><svg className="reader-portrait" aria-hidden="true" viewBox={portraitBox(api.signFor(cover.birth).id)}>
-              <image href={asset('press/natal-zodiac.webp')} width="1448" height="1086"/>
+              <image href={asset('press/fast-portraits.webp')||asset('press/natal-zodiac.webp')} width="1448" height="1086"/>
             </svg><span>{cover.name}</span></>:<img src={asset('press/cameo.webp')} alt=""/>}
           </button>
           <button id="contents" disabled={opening} aria-haspopup="dialog" aria-controls="directory"
@@ -493,7 +510,10 @@ function Press(){
           onSubmit={ev=>{ev.preventDefault();enter()}}>
           <div className="folio-label">{e.name}</div>
           <PlateTitle title={cover.title} letters={cover.letters}/>
-          {cover.remaining===0?<section className="letter-limit" role="status">
+          {cover.paused?<section className="letter-limit" role="status">
+            <strong>고민 상담은 잠시 쉬어 가요.</strong>
+            <p>지난 답신은 ‘읽은 기록’에서 다시 읽을 수 있어요.</p>
+          </section>:cover.remaining===0?<section className="letter-limit" role="status">
             <strong>{letterLimitTitle}.</strong>
             <p>{letterLimitNote}</p>
           </section>:<>
@@ -527,7 +547,7 @@ function Press(){
           <small>0{i+1}</small>{v.name}<em lang="en">{v.en}</em></button>)}
       </div><div id="prints" aria-hidden="true">{[0,1,2,3,4].map(i=><div key={i} className={preview===i?'visible':''}/>)}</div></div>
       <div className="directory-end"><button id="observatory" onClick={()=>{directory.current?.close();api.sky()}}>천문관 ↗</button>
-        <img src={asset('press/orbit.webp')} width="52" alt=""/><span>SEOUL · KST</span></div>
+        <img loading="lazy" src={asset('press/orbit.webp')} width="52" alt=""/><span>SEOUL · KST</span></div>
     </dialog>
   </>;
 }

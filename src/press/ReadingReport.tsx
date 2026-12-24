@@ -14,7 +14,7 @@ import {NightCover,Orbit} from './NightCover';
 import {savePlate} from './savePlate';
 
 type Props={
-  at:number;chart?:ReturnType<typeof readingChart>;example?:boolean; preview?:boolean; kind:keyof typeof roles; reader?:string; year:number;
+  at:number;unfolding?:boolean;chart?:ReturnType<typeof readingChart>;example?:boolean; preview?:boolean; kind:keyof typeof roles; reader?:string; year:number;
   asset:(key:string)=>string; home:()=>void; onReturn:(slot:number)=>void;
   ordered:{id:string;name_ko:string}[]; reversed:boolean[]; images:string[];
   readings:ReturnType<typeof observation>[];
@@ -84,7 +84,7 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
   </div>;
 }
 
-export function ReadingReport({at,chart,example=false,preview:isPreview=false,kind,reader,year,asset,ordered,reversed,images,readings,home,onReturn}:Props){
+export function ReadingReport({at,unfolding,chart,example=false,preview:isPreview=false,kind,reader,year,asset,ordered,reversed,images,readings,home,onReturn}:Props){
   const annual=kind==='annual',rows=chapters(kind,ordered,reversed);
   const core=rows[0],theme=reportTheme(core.id,core.reversed,annual);
   const edition=annual?'THE ALMANAC  /  '+year:'FORTUNA  /  VII';
@@ -107,6 +107,7 @@ export function ReadingReport({at,chart,example=false,preview:isPreview=false,ki
   const plate=useRef<HTMLDivElement>(null);
   const [message,setMessage]=useState('');
   const [preview,setPreview]=useState('');
+  if(unfolding)return null;
   const filename='My-Star-Archive-'+(annual?'Almanac-'+year:'Fortuna')+'.png';
   async function download(){
     try{
@@ -117,7 +118,7 @@ export function ReadingReport({at,chart,example=false,preview:isPreview=false,ki
       setMessage('표지가 준비됐어요. 다운로드가 시작되지 않으면 이미지를 눌러 저장하세요.');
     }catch{setMessage('이미지를 저장하지 못했어요. 다시 시도해 주세요.')}
   }
-  const face=(i:number)=><img className="rp-face" src={images[i]} data-reversed={reversed[i]} alt={rows[i].name+' 카드, '+directionLabel(reversed[i])}/>;
+  const face=(i:number)=><img className="rp-face" loading={i===0?'eager':'lazy'} decoding="async" src={images[i]} data-reversed={reversed[i]} alt={rows[i].name+' 카드, '+directionLabel(reversed[i])}/>;
   function evidence(i:number){
     const r=readings[i];
     return <details className="rp-source">

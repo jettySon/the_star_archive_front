@@ -19,7 +19,8 @@ export async function dailyPrint(root:HTMLElement,labels:{
 },format:PrintFormat){
   const story=format==='9:16';
   const face=root.querySelector<HTMLImageElement>('.day-face')!;
-  const cloud=root.querySelector<HTMLImageElement>('.day-cloud')!;
+  const cloud=new Image();
+  cloud.src=window.press.originalAsset('press/cloud.webp');
   const dial=vector(root,'.day-dial',1180,960);
   const mark=vector(root,'.day-mark',921,264);
   const moon=new Image();

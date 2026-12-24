@@ -1,0 +1,33 @@
+/* The full faces remain available for generated text and less common glyphs. */
+@font-face{font-family:ArchiveCover;src:url(assets/press/fast-Regular.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:ArchiveCover;src:url(assets/press/fast-Bold.woff2) format('woff2');font-weight:700;font-display:swap}
+#cover,#directory,.reading-pause{--ko:ArchiveCover,PressKR,AppleMyungjo,Batang,serif}
+#personal span,.saved-card{font-family:ArchiveCover,AppleMyungjo,Batang,serif}
+#cover .solar{background:linear-gradient(125deg,#ca331400,#e5401766),url(assets/press/fast-sun.webp) center/cover}
+#cover .plate-title i,.reader-entry .plate-title i{background:#be3215 url(assets/press/fast-dot.webp) center/cover}
+#cover .lunar i,#cover .lunar:after{background-image:url(assets/press/fast-moon.webp)}
+#cover [data-plate=nib]{--print:url(assets/press/fast-pass.webp)}
+#cover .offering{aspect-ratio:1550/760}
+#directory #prints div:not(.visible){background-image:none}
+#first-cover:not([hidden]){
+  position:absolute;inset:0;overflow:hidden;height:100svh;min-height:480px;
+  background:radial-gradient(ellipse at center,#fff3df,#f7e8d2);
+  touch-action:pan-y pinch-zoom;user-select:none
+}
+#first-cover .solar{background:#c9411c}
+#cover .solar{background-color:#c9411c}
+.arcana-art{position:absolute;inset:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  #first-cover .arcana-art,.continuing .arcana-art{
+    animation:print-arrive .55s cubic-bezier(.22,.66,.24,1) var(--arrival) both;
+  }
+  @keyframes print-arrive{from{opacity:.52;transform:perspective(900px) rotateY(5deg) translateX(16px)}}
+}
+#first-cover .offering{aspect-ratio:1550/760}
+#first-cover[data-action=open] .arc-card{transform:translateY(-10%) skew(-10deg,-5deg) scale(1.06)}
+#first-cover[data-action=next] .tableau{translate:-4% 0}
+#first-cover[data-action=previous] .tableau{translate:4% 0}
+.front-page.continuing{animation:none}
+@media(prefers-reduced-motion:reduce){
+  #first-cover .arc-card{transform:skew(-16deg,-9deg)!important}
+}

@@ -221,7 +221,7 @@ export function SpreadEdition(props:Props){
             style={{'--x':x+'%','--y':y+'%','--lx':lx,'--ly':ly,'--n':i} as CSSProperties}>
             {playing&&<span className="sp-seat" aria-hidden>{annual&&moon?<MonthMoon light={moon.light!} waxing={!!moon.waxing}/>:<BodyIcon id={planets[i]}/>}</span>}
             <span className="sp-tile"><span className="sp-hinge">
-              <span className="sp-back"/><img data-reversed={reversed[i]} className="sp-face" src={plate(id)} alt=""/>
+              <span className="sp-back"/><img data-reversed={reversed[i]} className="sp-face" src={i===0?plate(id):asset('deck/thumb-'+cards[id].id+'.webp')||plate(id)} alt=""/>
             </span></span>
             <span className="sp-flare" aria-hidden/><span className="sp-label">{i===3&&!annual?'직업·학업':i===4&&!annual?'인간관계':label}</span>
           </button>;
@@ -264,7 +264,8 @@ export function SpreadEdition(props:Props){
       </div>}
       </>}
     </div>
-    {open&&!oracle&&<ReadingReport key={at} home={home} at={at} chart={chart} example={saved?.example&&saved.at===at} preview={preview} kind={kind} reader={saved?.at===at?saved.reader:reader} asset={asset} year={year}
+    {/* Start the one confirmed reading while the spread unfolds. */}
+    {arranged&&!oracle&&<ReadingReport key={at} unfolding={playing} home={home} at={at} chart={chart} example={saved?.example&&saved.at===at} preview={preview} kind={kind} reader={saved?.at===at?saved.reader:reader} asset={asset} year={year}
       ordered={slots.map(id=>cards[id!])} reversed={reversed} readings={readings}
       images={slots.map(id=>plate(id!))} onReturn={index=>{
         setActive(index);

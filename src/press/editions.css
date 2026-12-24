@@ -66,7 +66,7 @@
 #question::placeholder{color:#775f4b}
 
 #warning{margin:.6em 0;color:#95210d;font:14px/1.45 var(--ko)}
-#cover.opening #questionForm{animation:send-letter .75s both}
+#cover.opening #questionForm{animation:send-letter .44s both}
 @keyframes send-letter{45%{transform:perspective(850px) rotateX(4deg)}75%{transform:perspective(850px) rotateX(-40deg) scale(.92)}to{transform:perspective(850px) rotateX(-65deg) translateY(-45px) scale(.78);opacity:0}}
 @media print{
  .edition header,.pages>button{display:none}
@@ -169,7 +169,7 @@ body:has(.reader[open]){overflow:hidden}
 .reader[data-look=a] .reader-submit:focus-visible{outline:3px double var(--cream);outline-offset:-7px}
 .reader[data-look=a] .reader-submit img{filter:invert(1) sepia(.5)}
 /* Tabula Natalis. The left and right columns share the cover's paper. */
-.turning-leaf .shadow-disc{visibility:visible;background:var(--paper);animation:totality .5s .3s both}
+.turning-leaf .shadow-disc{visibility:visible;background:var(--paper);animation:totality .3s .16s both}
 .reader[data-look=b]{
   background:radial-gradient(ellipse at center,#fff3df,#f7e8d2);color:var(--ink);overflow-x:hidden
 }

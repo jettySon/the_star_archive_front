@@ -10,7 +10,7 @@ import {shortFormat} from './short-reading.mjs';
 import {spreadInput,detailedInstructions} from './spread-reading.mjs';
 import {annualDomains} from './src/press/almanac.mjs';
 import {intersectionPairs} from './src/press/spread-model.mjs';
-import {pressRoles} from './press-reflection.mjs';
+import {pressRoles,readingPaused} from './press-reflection.mjs';
 
 const names = new Map(deck.map(card => [card.id, card.name_ko]));
 const spreads = new Map([
@@ -140,11 +140,11 @@ function validText(value, limit) {
     && !/[<>\u0000-\u001f]|https?:\/\//i.test(value);
 }
 
-export function configuredReflection() {
+export function configuredReflection(keyFile=new URL('./.local/openai.key',import.meta.url)) {
   // Read at confirmation time so a newly registered or rotated key takes effect immediately.
   let key = process.env.OPENAI_API_KEY?.trim();
   if (!key) {
-    try { key = readFileSync(new URL('./.local/openai.key', import.meta.url), 'utf8').trim(); }
+    try { key = readFileSync(keyFile, 'utf8').trim(); }
     catch { return null; }
   }
   if (!/^sk-[A-Za-z0-9_-]{30,}$/.test(key)) return null;
@@ -178,6 +178,14 @@ export function createReflection({key, model, request = fetch, warn = console.wa
           instructions:plan?.instructions ?? instructions, input:JSON.stringify(input), text:{format:plan?.format ?? format}}),
       });
       if (!response.ok) {
+        if(report.press&&response.status===429){
+          const {error}=await response.json().catch(()=>null)??{};
+          const reason=error?.code??error?.type;
+          if(reason==='credit_balance_exhausted'||reason==='insufficient_quota'){
+            warn('새 운세 해석을 일시 중단합니다.');
+            return readingPaused;
+          }
+        }
         warn('OpenAI HTTP ' + response.status + ' · 해석을 받지 못했습니다.');
         return null;
       }

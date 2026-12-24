@@ -26,6 +26,7 @@ function snapshot(){
   const year=selectedYear(), current=Number(day().slice(0,4));
   const annualYears=edition===1?[current,current+1].filter(y=>profileReading(1,y)||usedOnIP(1,y)):[];
   const remaining=lettersRemaining();
+  const paused=pausedForNewReading(saved);
   const personal=edition===2 && state.date;
   return {
     savedYears:annualYears.filter(y=>profileReading(1,y)),index:edition, name:state.name, birth:state.date, year:String(year),annualYears,remaining,limit:window.press.letterLimit,
@@ -34,14 +35,22 @@ function snapshot(){
     title:!edition&&saved?'오늘이 남긴 한 장.':e.title.join(' ')+'.',
     deck:!edition&&saved?state.name+' 님이 뽑은 카드, '+window.press.deck[saved.card].name_ko+'.':
       personal?state.name+' 님의 '+zodiac[sign(state.date)]+'자리.':e.deck,
-    caption:edition===3?(remaining?'편지 봉인하기':'읽은 기록 보기'):
+    paused,caption:paused?'이용 안내 보기':edition===3?(remaining?'편지 봉인하기':'읽은 기록 보기'):
       saved?['오늘 다시 읽기',year+'년 다시 읽기','종합운세 다시 읽기'][edition]:usedOnIP()?'이용 안내 보기':e.name+' 열기',
     postmark:!edition&&saved?'열람 · '+saved.day.slice(5).replace('-','.'):''
   };
 }
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
-window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,backFromReading,fromArchive:()=>!!archiveOrigin,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
+window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,originalAsset:name=>assets[name],selectEdition,backFromReading,fromArchive:()=>!!archiveOrigin,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,mountReadingPause,showReadingPause,
+  prepareEntry(){
+    if(!asset('press/web-luna-natal.webp'))return;
+    const saved=profileReading();
+    const images=saved?[dailyArt({card:saved.spread?.picks[0]??saved.card})]:
+      usedOnIP()?[]:state.date?[asset('press/nocturne.webp')]:
+      [asset('press/natal-zodiac.webp'),asset('press/luna-natal.webp')];
+    for(const url of images)new Image().src=url;
+  },
   spreadRecord:at=>state.log.find(r=>r.spread?.at===at),
   signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
   readerTime:()=>state.readerTime||'',

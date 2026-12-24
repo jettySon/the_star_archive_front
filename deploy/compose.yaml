@@ -1,0 +1,49 @@
+name: star-archive
+services:
+  archive:
+    image: node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+    user: "10001:10001"
+    working_dir: /app
+    command: ["node", "--max-old-space-size=256", "app.mjs"]
+    restart: unless-stopped
+    stop_grace_period: 165s
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.75
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NODE_ENV: production
+      STAR_PUBLIC_ORIGIN: "https://${STAR_HOST:?Set STAR_HOST}"
+      STAR_PROXY_HOST: "${STAR_PROXY_HOST:-remory-prod-https-1}"
+    volumes:
+      - ./app:/app:ro
+      - ./private/cards.json:/run/secrets/cards.json:ro
+      - type: bind
+        source: ${STAR_STATE:-/opt/star-archive/shared}/reading
+        target: /run/secrets/reading
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${STAR_STATE:-/opt/star-archive/shared}/data
+        target: /data
+        bind: {create_host_path: false}
+    networks:
+      proxy:
+        aliases: [star-archive-web]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/',{method:'HEAD'}).then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: local
+      options: {max-size: "5m", max-file: "3"}
+networks:
+  proxy:
+    external: true
+    name: ${STAR_NETWORK:-remory-prod_https-public}

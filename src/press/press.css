@@ -57,9 +57,9 @@
 [data-plate=nib] .pass{inset:25% 25% 24% 24.5%;font-size:5.35cqw;color:#1b1511;letter-spacing:-.055em}
 [data-plate=ticket] .pass{inset:25% 24% 25% 25%;font-size:5.3cqw;color:#24170e;letter-spacing:-.045em}
 .tearable:is(:hover,:focus-visible) .detail{transform:rotate(4deg)}
-.opening .tearable .detail{animation:detach-nib .58s ease-in-out forwards}
+.opening .tearable .detail{animation:detach-nib .42s ease-in-out forwards}
 .opening .tearable:before,
-.opening .tearable .pass{animation:counterpull .52s ease-out both}
+.opening .tearable .pass{animation:counterpull .38s ease-out both}
 #postmark{position:absolute;right:1%;bottom:5%;color:#fff5e6;font-size:2.7cqw;background:#842818;padding:.2em}
 @keyframes detach-nib{
   34%{transform:rotate(10deg) skewY(-3deg);filter:drop-shadow(-1px 2px 2px #20120940)}
@@ -84,7 +84,7 @@
 .letter-wax{width:clamp(64px,10svh,110px);filter:drop-shadow(1px 4px 2px #421b1540);transition:transform .4s,filter .4s}
 .written .letter-wax{filter:drop-shadow(1px 5px 3px #421b1550) saturate(1.35);transform:rotate(-9deg)}
 [data-plate=letter]:is(:hover,:focus-visible) .letter-wax{transform:translateY(-4px) rotate(8deg)}
-.opening .letter-wax{animation:seal-letter .5s both}
+.opening .letter-wax{animation:seal-letter .32s both}
 @keyframes seal-letter{35%{transform:translateY(-5px) scale(1.1)}65%{transform:translateY(2px) scale(.9)}to{transform:none}}
 @media(max-height:650px){.letter-wax{width:52px}}
 @media(prefers-reduced-motion:reduce){

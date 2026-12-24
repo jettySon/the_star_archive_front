@@ -538,3 +538,93 @@ test('only an explicitly trusted local proxy supplies the client IP, and equival
   assert.equal((await post('2001:0db8:0:0:0:0:0:1')).usage.daily,true);
   assert.equal((await post('2001:db8::2')).usage.daily,false);
 });
+
+test('container proxy checks its peer, limits concurrent generations and rotates the replay cache',async t=>{
+  const publicOrigin='https://archive.example';
+  const started=Promise.withResolvers(), release=Promise.withResolvers();
+  let trusted=false;
+  const generate=createReflection({key:'stub',model:'stub',request:async(_,o)=>{
+    started.resolve();
+    await release.promise;
+    return reply(manuscript(JSON.parse(o.body)));
+  }});
+  const url=await listen(t,createAppServer(undefined,null,{
+    publicOrigin,trustProxy:async peer=>trusted&&peer==='127.0.0.1',maxConcurrent:1,
+    reviewedContent:{tarot:[{cardId:'MA00',orientation:'UPRIGHT',summary:'가상 카드'}]},
+    reflect:generate
+  }));
+  const post=i=>new Promise((resolve,reject)=>{
+    const req=request(url+'/guest/press/reflection',{method:'POST',headers:{
+      Host:'archive.example',Origin:publicOrigin,'Content-Type':'application/json','X-Real-IP':'2001:db8::'+i
+    }},res=>{
+      let buffer='';
+      res.on('data',chunk=>buffer+=chunk);
+      res.on('end',()=>resolve({status:res.statusCode,...JSON.parse(buffer)}));
+    });
+    req.on('error',reject);
+    req.end(JSON.stringify({spread:'DAILY',cards:[{id:'MA00',reversed:false}],
+      chart:{...chart,now:[i,...chart.now.slice(1)]}}));
+  });
+  assert.equal((await post(1)).status,403);
+  trusted=true;
+  const first=post(1);
+  await started.promise;
+  try{
+    const busy=await post(2);
+    assert.equal(busy.code,'BUSY');
+    assert.equal(busy.status,429);
+  }finally{release.resolve()}
+  assert.equal((await first).usage.daily,true);
+  for(let i=2;i<=257;i++)assert.equal((await post(i)).usage.daily,true);
+  assert.equal((await post(1)).code,'FREE_LIMIT');
+});
+
+test('balance errors pause all readers across restarts without charging a draw; rate limits do not',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'reading-pause-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  let now=new Date('2026-12-23T14:58:00Z');
+  const failures=['rate_limit_exceeded','credit_balance_exhausted'];
+  let calls=0;
+  const reflect=createReflection({key:'stub',model:'stub',warn:()=>{},request:async(_,o)=>{
+    calls++;
+    if(failures.length)return Response.json({error:{code:failures.shift(),message:'private'}},{status:429});
+    return reply(manuscript(JSON.parse(o.body)));
+  }});
+  const publicOrigin='https://archive.example';
+  const start=()=>createAppServer(undefined,null,{publicOrigin,trustProxy:true,reflect,clock:()=>now,
+    usageFile:join(dir,'usage.sqlite'),
+    reviewedContent:{tarot:[{cardId:'MA00',orientation:'UPRIGHT',summary:'가상 카드'}]}});
+  const server=start();
+  let url=await listen(t,server);
+  const post=(ip,usage=false)=>new Promise((resolve,reject)=>{
+    const req=request(url+'/guest/press/'+(usage?'usage':'reflection'),{method:'POST',headers:{
+      Host:'archive.example',Origin:publicOrigin,'Content-Type':'application/json','X-Real-IP':ip
+    }},res=>{
+      let body='';
+      res.on('data',c=>body+=c);
+      res.on('end',()=>resolve({status:res.statusCode,...JSON.parse(body)}));
+    });
+    req.on('error',reject);
+    req.end(JSON.stringify(usage?{}:{spread:'DAILY',cards:[{id:'MA00',reversed:false}],chart}));
+  });
+  const a='192.0.2.1',b='192.0.2.2';
+  assert.equal((await post(a)).status,200);
+  assert.equal((await post(a,true)).usage.paused,undefined);
+  const [first,replay]=await Promise.all([post(a),post(a)]);
+  for(const result of [first,replay]){
+    assert.equal(result.status,503);
+    assert.equal(result.code,'READING_PAUSED');
+    assert.equal(result.usage.daily,false);
+    assert.doesNotMatch(JSON.stringify(result),/credit|private|quota/i);
+  }
+  assert.equal((await post(b,true)).usage.paused,true);
+  await new Promise(resolve=>server.close(resolve));
+  url=await listen(t,start());
+  now=new Date(now.getTime()+14*60_000);
+  assert.equal((await post(b)).code,'READING_PAUSED');
+  assert.equal(calls,2);
+  now=new Date(now.getTime()+60_000);
+  assert.equal((await post(a,true)).usage.paused,undefined);
+  assert.equal((await post(a)).usage.daily,true);
+  assert.equal(calls,3);
+});

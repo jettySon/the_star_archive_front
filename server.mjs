@@ -1,24 +1,10 @@
 import {createGuestDaily} from './guest-daily.mjs';
-import { createServer } from 'node:http';
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {buildPress} from './scripts/build-press.mjs';
-import {createPressReflection} from './press-reflection.mjs';
+import {createPressServer} from './press-http.mjs';
 
-const root = new URL('./', import.meta.url);
-const mime = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-  '.bin': 'application/octet-stream',
-};
-
+const mime={'.json':'application/json'};
 const apiRoutes = [
   ['POST', /^\/api\/v1\/(?:fortune-draw-sessions|fortune-readings)$/],
   ['PUT', /^\/api\/v1\/fortune-draw-sessions\/[0-9a-f-]{36}\/selection$/i],
@@ -74,69 +60,29 @@ async function forwardFortuneRequest(request, response, apiOrigin, preview) {
 
 export function createAppServer(apiOrigin = process.env.FORTUNE_API_URL ?? 'http://127.0.0.1:18080', preview = null, guestOptions = {}) {
   const guestDaily=createGuestDaily(apiOrigin,{...guestOptions,compose:preview?.compose?.bind(preview),basic:preview?.basic});
-  const pressReflection = createPressReflection(apiOrigin, guestOptions.reflect, guestOptions.reviewedContent, guestOptions);
-  const server=createServer(async (request, response) => {
-    if (request.url === '/guest/press/reflection'||request.url === '/guest/press/usage'){
-      try{await pressReflection(request,response)}
-      catch{if(!response.headersSent)response.writeHead(503);response.end()}
-      return;
-    }
+  const page=()=>buildPress({offline:false,gpt:!!guestOptions.reflect});
+  return createPressServer(apiOrigin,guestOptions,page,async (request,response)=>{
     if (preview) {
       const host = '127.0.0.1:' + request.socket.localPort;
       if (request.socket.remoteAddress !== '127.0.0.1' || request.headers.host !== host ||
           (request.headers.origin && request.headers.origin !== 'http://' + host)) {
-        response.writeHead(403).end(); return;
+        response.writeHead(403).end(); return true;
       }
       if (request.url === '/local/daily-prose') {
-        await preview.handle(request,response); return;
+        await preview.handle(request,response); return true;
       }
     }
-    if(request.url?.startsWith('/guest/daily/')){await guestDaily(request,response);return;}
+    if(request.url?.startsWith('/guest/daily/')){await guestDaily(request,response);return true;}
     if (apiRoutes.some(([method, pattern]) => request.method === method && pattern.test(request.url ?? ''))) {
       if (request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
         response.writeHead(415).end();
-        return;
+        return true;
       }
       await forwardFortuneRequest(request, response, apiOrigin, preview);
-      return;
+      return true;
     }
-    const path = request.url?.split('?')[0];
-    const file = path === '/' ? 'index.html' : path?.slice(1) ?? '';
-    const pressAsset = /^press-assets\/((?:(?:press|titles|deck)\/)?[\w-]+\.(?:svg|jpg|webp|woff2))$/.exec(file);
-    if (['index.html','press.html','the-star-archive.html'].includes(file) && ['GET','HEAD'].includes(request.method)) {
-      try {
-        const html = await buildPress({offline:false, gpt:!!guestOptions.reflect});
-        response.writeHead(200, {'Content-Type':mime['.html'],'Cache-Control':'no-store',
-          'Content-Length':Buffer.byteLength(html),'X-Content-Type-Options':'nosniff'});
-        response.end(request.method === 'HEAD' ? undefined : html);
-      } catch (error) {
-        console.error(error);
-        response.writeHead(500).end();
-      }
-      return;
-    }
-    const isPublic = /^assets\/(art\/[A-Z0-9]+|report-cover-[abc])\.webp$/.test(file);
-    if (!['GET','HEAD'].includes(request.method) || (!isPublic && !pressAsset)) {
-      response.writeHead(404).end();
-      return;
-    }
-    const url = new URL(pressAsset ? 'src/press/assets/' + pressAsset[1] : file, root);
-    const info = await stat(url).catch(() => null);
-    if (!info?.isFile()) {
-      response.writeHead(404).end();
-      return;
-    }
-    response.writeHead(200, {
-      'Content-Type': mime[extname(file)] ?? ({'.svg':'image/svg+xml','.jpg':'image/jpeg'})[extname(file)],
-      'Content-Length': info.size,
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    if (request.method === 'HEAD') response.end();
-    else createReadStream(url).on('error', () => response.destroy()).pipe(response);
+    return false;
   });
-  server.once('close',pressReflection.close);
-  return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

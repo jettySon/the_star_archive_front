@@ -8,9 +8,9 @@ const {JSDOM}=createRequire(import.meta.url)(process.env.JSDOM_MODULE??'jsdom');
 const networks=new WeakMap();
 const page=await buildPress({offline:false,gpt:true});
 
-async function open(t,edition='daily',search='',setup=()=>{}){
+async function open(t,edition='daily',search='',setup=()=>{},source=page){
   const calls=[], errors=[];
-  const dom=new JSDOM(page,{url:'http://127.0.0.1:4173/'+search+'#'+edition,runScripts:'dangerously',pretendToBeVisual:true,
+  const dom=new JSDOM(source,{url:'http://127.0.0.1:4173/'+search+'#'+edition,runScripts:'dangerously',pretendToBeVisual:true,
     beforeParse(w){
       setup(w);
       const network=networks.get(w)??{day:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),
@@ -93,6 +93,23 @@ const restoreTab=w=>next=>{
   for(const [key,value] of Object.entries(w.localStorage))next.localStorage.setItem(key,value);
 };
 const withProfile=profile=>w=>w.localStorage.setItem(profileKey,JSON.stringify(profile));
+
+test('a first-frame click survives application startup and never opens the wrong edition',async t=>{
+  const source=page.replace('<div id="press-root">',`<script>
+    const stage=document.getElementById('first-cover');
+    window.firstCard=stage.querySelector('.arc-card');
+    if(!stage.hidden)window.firstCard.click();
+  </script><div id="press-root">`);
+  const daily=await open(t,'daily','',undefined,source);
+  await daily.wait('.reader[open]');
+  assert.equal(daily.find('.arc-card'),daily.w.firstCard);
+  assert.equal(daily.find('#first-cover'),null);
+  assert.equal(daily.calls.length,0);
+  const annual=await open(t,'annual','',undefined,source);
+  assert.ok(annual.find('#cover[data-edition="1"]'));
+  assert.equal(annual.find('.reader[open]'),null);
+  assert.equal(annual.calls.length,0);
+});
 
 test('logo buttons on covers, the directory and the birth form all open the daily cover',async t=>{
   const {find,wait,w}=await open(t,'annual');
@@ -690,8 +707,11 @@ test('the archive groups days and filters mixed spreads without touching saved d
   assert.doesNotMatch(find('#archive-list').textContent,/가상 독자|1997-/);
   const picked=doc.querySelectorAll('.archive-row')[1];
   const image=picked.querySelector('img').src;
+  const thumb=new URL(image).pathname.match(/\/deck\/thumb-([\w-]+\.webp)$/);
+  assert.ok(thumb,'archive loads the small card');
   picked.querySelector('strong').click();
-  assert.equal((await wait('.report article img')).src,image);
+  const full=new URL((await wait('.report article img')).src);
+  assert.ok(full.pathname.endsWith('/assets/art/'+thumb[1]),'the report opens the same card at full size');
   assert.deepEqual(savedProfile(w),reader);
   assert.equal(w.localStorage.length,1);
   assert.equal(calls.length,0);
@@ -779,6 +799,80 @@ test('the offline file opens its own cover with embedded art and no model reques
   assert.ok(doc.querySelector('#cover img').src.startsWith('data:'));
   assert.ok(doc.getElementById('press-styles').textContent.includes('url(data:font/woff2;base64,'));
   assert.deepEqual(calls,[]);
+});
+
+test('a shared pause protects every edition before entry, keeps the archive open and clears on refresh',async t=>{
+  for(const kind of ['daily','annual','life','oracle']){
+    const usage={daily:false,life:false,remaining:3,annual:[],paused:true};
+    const {w,find,wait,calls}=await open(t,kind,'',w=>networks.set(w,usage));
+    assert.equal(find('#question'),null);
+    assert.equal(find('#admit').textContent,'이용 안내 보기');
+    find('#admit').click();
+    const panel=await wait('#modal[open] .reading-pause');
+    assert.match(panel.textContent,/잠시 쉬어 갑니다/);
+    assert.doesNotMatch(panel.textContent,/크레딧|API|GPT|소진|토큰|다시 시도|충전|무료/);
+    panel.querySelector('button').click();
+    await wait('#modal[open] .reading-archive');
+    find('#modal .close').click();
+    assert.equal(calls.length,0);
+    usage.paused=false;
+    await w.press.refreshUsage();
+    await delay(20);
+    assert.notEqual(find('#admit').textContent,'이용 안내 보기');
+    if(kind==='oracle')assert.ok(find('#question'));
+  }
+});
+
+test('a pause during a reading keeps the selected cards and replaces generic retries',async t=>{
+  for(const kind of ['daily','annual','life','oracle']){
+    const app=kind==='oracle'?await open(t,kind,'',withProfile(reader)):await reachDeck(t,kind);
+    const {w,find,wait,fill}=app;
+    let count=0;
+    const original=w.fetch;
+    w.fetch=async (path,opts)=>{
+      if(path.endsWith('usage'))return original(path,opts);
+      count++;
+      return {ok:false,status:503,json:async()=>({code:'READING_PAUSED',
+        usage:{paused:true,daily:false,annual:[],life:false,remaining:3}})};
+    };
+    if(kind==='daily'){
+      find('.dp-card[tabindex="0"]').click();
+      (await wait('.dp-action button')).click();
+      (await wait('.dp-return')).click();
+    }else{
+      if(kind==='oracle'){
+        await fill('#question','새로운 취미를 시작할까요?');
+        find('#questionForm').requestSubmit();
+        (await wait('.obs-next')).click();
+        const center='.dp-card[tabindex="0"]';
+        for(let i=0;i<3;i++){
+          (await wait(center)).click();
+          await wait('.sp-slip[data-slot="'+i+'"]');
+        }
+      }else find('.sp-controls button:last-child').click();
+      (await wait('.sp-finish .constellation-action')).click();
+    }
+    if(kind==='oracle')(await wait('.or-reveal .constellation-action')).click();
+    const panel=await wait('.reading-pause');
+    assert.equal(count,1);
+    assert.doesNotMatch(panel.textContent,/API|크레딧|다시 시도|무료/);
+    panel.querySelector('button').click();
+    assert.match((await wait('.archive-row')).textContent,/카드만 저장/);
+  }
+});
+
+test('a completed reading still opens from its cover while new interpretations are paused',async t=>{
+  const {w,find,wait}=await reachDeck(t,'daily');
+  find('.dp-card[tabindex="0"]').click();
+  (await wait('.dp-action button')).click();
+  (await wait('.dp-return')).click();
+  await wait('.daily-prose');
+  networks.get(w).paused=true;
+  const restored=await open(t,'daily','',restoreTab(w));
+  restored.find('#admit').click();
+  await restored.wait('.daily-prose');
+  assert.equal(restored.find('.reading-pause'),null);
+  assert.equal(restored.calls.length,0);
 });
 
 test('browser back dismisses nested controls before leaving the letter and keeps the draft and picks',async t=>{

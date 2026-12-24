@@ -1,8 +1,10 @@
 // Portrait print of the night cover. Use the same engravings, rays and orientation
 // as the live cover. Personal profile information stays out of the exported file.
 export async function savePlate(plate:HTMLElement,edition:string,title:string[],card:string){
-  const vault=plate.querySelector<HTMLImageElement>('.night-west img')!;
-  const shore=plate.querySelector<HTMLImageElement>('.night-shore')!;
+  const vault=new Image();
+  vault.src=window.press.originalAsset('press/night-vault.webp');
+  const shore=new Image();
+  shore.src=window.press.originalAsset('press/night-shore.webp');
   const face=plate.querySelector<HTMLImageElement>('.night-face')!;
   const svg=plate.querySelector<SVGSVGElement>('.night-rays')!.cloneNode(true) as SVGSVGElement;
   svg.setAttribute('width','1400');svg.setAttribute('height','1400');

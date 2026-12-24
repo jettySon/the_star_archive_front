@@ -1,0 +1,15 @@
+archive.invalid {
+	encode zstd gzip
+	reverse_proxy star-archive-web:4173 {
+		header_up X-Real-IP {remote_host}
+	}
+	handle_errors {
+		@offline expression {err.status_code} == 502 || {err.status_code} == 503
+		handle @offline {
+			header Content-Type "text/html; charset=utf-8"
+			header Cache-Control "no-store"
+			header Retry-After "60"
+			respond `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>별도서관 · 준비 중</title><style>body{margin:0;display:grid;place-items:center;min-height:100svh;text-align:center;background:#141b33;color:#eee5cf;font-family:serif}h1{letter-spacing:.16em;font-weight:400}p{line-height:1.8}a{color:#ebc990}</style><main>✦<h1>별도서관</h1><p>잠시 문을 닫고 준비하고 있어요.<br>조금 뒤에 다시 찾아주세요.</p><a href="/">다시 열기</a></main></html>` 503
+		}
+	}
+}

@@ -56,6 +56,36 @@ function lettersRemaining(){
   const used=state.log.filter(r=>r.kind===3&&r.localOnly&&!r.example).length;
   return Math.max(0,window.press.letterLimit-used);
 }
+function pausedForNewReading(saved){
+  return !!ipUsage?.paused&&!saved?.gpt&&!usedOnIP()&&(edition!==3||lettersRemaining()>0);
+}
+function mountReadingPause(host){
+  if(!host)return;
+  host.innerHTML=`<section class="reading-pause" role="status">
+    <div class="pause-sky" aria-hidden="true">
+      <svg viewBox="0 0 258 120" fill="none" stroke="currentColor" stroke-width="1.1">
+        <path d="M22 98H236M47 98a82 82 0 0 1 164 0M56 98a73 73 0 0 1 146 0" opacity=".6"/>
+        <path d="M129 9v14M122 16h14M45 90v16M213 90v16"/>
+        <path d="M139 36a23 23 0 1 0 11 31 24 24 0 0 1-11-31Z" fill="currentColor"/>
+        <path d="m161 43 2.5 8 6.5 2-6.5 2-2.5 8-2.5-8-6.5-2 6.5-2ZM88 55l1.8 6.2 5.2 1.8-5.2 1.8L88 71l-1.8-6.2L81 63l5.2-1.8Z" fill="currentColor"/>
+        <path d="M129 109q-14-12-48-13l6-12q29 0 42 11 13-11 42-11l6 12q-34 1-48 13Z" fill="#102e33"/>
+        <path d="M129 95v14m-43-19q25 1 38 10m48-10q-25 1-38 10"/>
+      </svg>
+    </div>
+    <div class="pause-copy">
+      <h2>잠시 쉬어 갑니다</h2>
+      <p>새 운세와 고민 상담을 기다리는 동안<br>지난 운세와 답신을 다시 읽어 보세요.</p>
+      <button type="button" class="pause-history">${icon(4)}읽은 기록 보기</button>
+    </div>
+  </section>`;
+  host.querySelector('.pause-sky').style.setProperty('--pause-sky','url('+(asset('press/fast-night.webp')||asset('press/nocturne.webp'))+')');
+  host.querySelector('.pause-history').onclick=historyList;
+}
+function showReadingPause(){
+  dialog('<div class="pause-slot"></div>','pause-heading');
+  mountReadingPause(box.querySelector('.pause-slot'));
+  box.querySelector('h2').id='pause-heading';
+}
 function showUsageLimit(){
   const historyNote='운세를 본 브라우저의 ‘읽은 기록’에서 다시 볼 수 있어요.';
   const [title,note]=[
@@ -83,7 +113,8 @@ function bookmarkIcon(i){
 function startEdition(){
   syncReadings();
   const saved=profileReading();
-  if(saved)openRecord(saved);
+  if(pausedForNewReading(saved))showReadingPause();
+  else if(saved)openRecord(saved);
   else if(usedOnIP()||(edition===3&&!lettersRemaining()))showUsageLimit();
   else if(!state.date)return false;
   else show('sky');
@@ -101,7 +132,7 @@ function archiveRow(r){
   const detail=cards.length===1?cardName+' · '+window.press.directionLabel(directions[0]):cardName+' 외 '+(cards.length-1)+'장';
   const status=pendingReadings.has(r)?'해석 중':r.gpt||r.example?'':'카드만 저장';
   const images=cards.slice(0,3).map((card,i)=>
-    '<img loading="lazy" alt="" src="'+dailyArt({card})+'" class="'+(directions[i]?'inverted':'')+'">').join('');
+    '<img loading="lazy" alt="" src="'+(asset('deck/thumb-'+window.press.deck[card].id+'.webp')||dailyArt({card}))+'" class="'+(directions[i]?'inverted':'')+'">').join('');
   return `<button class="entry archive-row" data-at="${recordTime(r)}">
     <span class="archive-hand" aria-hidden="true">${images}</span>
     <span class="archive-copy"><strong>${title}</strong><span>${detail}</span></span>
@@ -421,12 +452,15 @@ async function sendReading(record,request){
   const api=window.press;
   if(!record.kind&&record.day!==day()){record.limited=true;return}
   record.limited=false;
+  record.paused=!!ipUsage?.paused;
+  if(record.paused)return;
   const response=await fetch('./guest/press/reflection',{method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify(request),redirect:'error',signal:AbortSignal.timeout?.(160000)});
-  if(!response.ok&&response.status!==429)return;
+  if(!response.ok&&response.status!==429&&response.status!==503)return;
   const {reflection,code,usage}=await response.json();
   if(usage){usageRevision++;ipUsage=usage}
+  if(response.status===503){record.paused=code==='READING_PAUSED';return}
   if(response.status===429){record.limited=code==='FREE_LIMIT';return}
   if(!api.validReflection(record.kind,reflection))return;
   record.gpt=reflection;
@@ -475,6 +509,7 @@ async function writeReading(record,target,request,render,controls){
     target.querySelector('button').onclick=historyList;
     return;
   }
+  if(record.paused||ipUsage?.paused){mountReadingPause(target);return}
   target.innerHTML='<div class="press-wait" role="status">답신을 불러오지 못했어요. '+
     (canSend?'<button type="button">다시 시도</button>':'질문 원문이 남아 있지 않아 다시 상담하려면 새 편지를 써 주세요.')+'</div>'+render(null);
   if(canSend)target.querySelector('button').onclick=()=>writeReading(record,target,request,render,controls);
