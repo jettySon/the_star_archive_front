@@ -11,7 +11,7 @@ import {portraitBox,signName} from './NatalDial';
 import {birthDate,clockTime} from './reader-input.mjs';
 import {BookmarkButton} from './Bookmark';
 import {AtlasOrbit,FortunaBook,FortuneSky} from './FortuneSky';
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {directionLabel} from './draw-deck.mjs';
@@ -32,7 +32,7 @@ declare global {
       openSky:(name:string,date:string,time:string)=>void;readerTime:()=>string;editions:{name:string;en:string;art?:string;plate:string;title:string[];letters:string[];roles?:string[]}[];
       asset:(path:string)=>string;bookmarkIcon:(index:number)=>string;
       selectEdition:(index:number)=>void;enter:()=>boolean;readLetter:(question:string,picks:number[],reversed:boolean[],at:number)=>void;
-      profile:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>boolean;chooseYear:(year:number)=>void};
+      profile:()=>void;backFromReading:()=>void;returnToCover:()=>void;historyList:()=>void;sync:()=>void;sky:(index?:number)=>void;saveDaily:(card:number,reversed:boolean)=>void;saveSpread:(record:SpreadRecord)=>boolean;chooseYear:(year:number)=>void};
   }
 }
 // The original poster and letter run in the classic script on the same page.
@@ -312,7 +312,7 @@ function home(){
 
 function Press(){
   const [daily,setDaily]=useState<DailyProps>();
-  const [drawing,setDrawing]=useState(view==='cards');
+  const [drawing,setDrawing]=useState<boolean|'parked'>(view==='cards');
   const [saved,setSaved]=useState<SpreadRecord>();
   const [observing,setObserving]=useState(false);
   const [cover,setCover]=useState(api.snapshot);
@@ -358,7 +358,7 @@ function Press(){
     window.addEventListener('press:sky',sky);
     window.addEventListener('press:leave-sky',leave);
     window.addEventListener('press:home',refresh);
-    window.addEventListener('hashchange',sync);
+    window.addEventListener('press:route',sync);
     api.sync();
     if(view==='history')api.previewHistory(dailySample,sampleSpread(deck,true,Number(year)),sampleSpread(deck,false,Number(date.slice(0,4))));
     else if(view==='loading'||(view==='report'&&params.get('spread')==='daily'))api.previewDaily({...dailySample,previewLoading:view==='loading'});
@@ -378,8 +378,9 @@ function Press(){
       window.removeEventListener('press:leave-sky',leave);
       window.removeEventListener('press:usage',updateUsage);
       window.removeEventListener('focus',checkUsage);
-      clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('hashchange',sync)};
+      clearInterval(clock);clearTimeout(timer.current);window.removeEventListener('press:home',refresh);window.removeEventListener('press:route',sync)};
   },[]);
+  useLayoutEffect(()=>{window.dispatchEvent(new Event('press:render'))},[reader,observing,drawing]);
   useEffect(()=>{if(index!==3)write('');warn('')},[index,cover.name,cover.birth]);
   useEffect(()=>{
     function key(ev:KeyboardEvent){
@@ -419,18 +420,20 @@ function Press(){
   </button>;
   return <>
     {daily&&<DailyEdition key={daily.record.at} {...daily} home={home}/>}
-    {observing&&drawing&&(index===3?
+    {observing&&drawing&&<div hidden={drawing==='parked'} data-deck={drawing===true&&cover.birth?'active':'inactive'}>
+      {index===3?
       <SpreadEdition kind="oracle" asset={asset} labels={e.roles!} home={home}
-        back={()=>cover.birth?setDrawing(false):go(3)} backLabel={cover.birth?'천문관':'편지로'}
+        back={()=>cover.birth?setDrawing('parked'):go(3)} backLabel={cover.birth?'천문관':'편지로'}
         readLetter={(picks,directions,at)=>{api.readLetter(question.trim(),picks,directions,at);write('')}}/>:
       index===1||index===2?
       <SpreadEdition key={saved?.at??'new'} asset={asset} kind={index===1?'annual':'life'} year={Number(year)} currentYear={Number(date.slice(0,4))} usedYears={cover.annualYears}
-        birth={cover.birth} time={api.readerTime()} home={home} back={()=>{setDrawing(false);setSaved(undefined)}}
+        birth={cover.birth} time={api.readerTime()} home={home} back={()=>setDrawing('parked')}
         reader={cover.name} preview={view==='report'||view==='cards'} saved={saved} save={api.saveSpread}/>:
       <DrawEdition asset={asset} publish={view==='cards'&&params.get('spread')==='daily'
         ?(card,reversed)=>api.previewDaily({...dailySample,card,reversed,previewLoading:true})
-        :cover.birth?api.saveDaily:undefined} back={()=>setDrawing(false)} home={home}/>)}
-    {observing&&!drawing&&<Observatory asset={asset} date={cover.birth} time={api.readerTime()}
+        :cover.birth?api.saveDaily:undefined} back={()=>setDrawing('parked')} home={home}/>}
+    </div>}
+    {observing&&drawing!==true&&<Observatory asset={asset} date={cover.birth} time={api.readerTime()}
       count={index===1?13:index===2?7:index===3?3:1} home={home} back={()=>{go(index);showReader('b')}} cards={()=>setDrawing(true)}/>}
     {createPortal(<Brand/>,document.getElementById('brand')!)}
     <div id="cover" data-edition={index} className={'turning'+(opening?' opening':'')+(cover.postmark?' already-read':'')}
@@ -513,7 +516,7 @@ function Press(){
     {reader&&<ReaderProof api={api} edition={e.name} name={cover.name} date={cover.birth} today={cover.date}
       design={reader} onBack={()=>showReader(undefined)} onHome={()=>{showReader(undefined);home()}}/>}
     <dialog id="directory" aria-label="목차" ref={directory}>
-      <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" onClick={()=>directory.current?.close()}>닫기 <i/></button></div>
+      <div className="directory-top"><span><button aria-label="별도서관 홈" onClick={()=>{directory.current?.close();home()}}>{selectedBrand.en.toUpperCase()}</button>　 /　 목차</span><button id="shut" className="press-close" onClick={()=>directory.current?.close()}>닫기<i aria-hidden="true"/></button></div>
       <div className="directory-body"><div className="sections">
         {[...editions,{name:'읽은 기록',en:'The Archive'}].map((v,i)=><button key={v.name}
           className={preview===i?'highlight':''} onPointerEnter={()=>setPreview(i)} onFocus={()=>setPreview(i)}

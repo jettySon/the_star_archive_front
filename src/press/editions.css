@@ -275,8 +275,6 @@ body:has(.reader[open]){overflow:hidden}
 .imprint-options button{padding:.45em;min-height:44px}
 .imprint-options [aria-pressed=true]{font-weight:bold;background:#9a301416;color:var(--spot)}
 .reader[data-live] .reader-top{flex-direction:row;padding-top:2.2svh}
-.reader-close{display:flex;align-items:center;gap:.7em;min-height:44px}
-.reader-close img{width:3.2em;rotate:180deg}
 .reader-base i{font:400 max(12px,.78em) var(--ko);white-space:nowrap;letter-spacing:.04em}
 .reader .picker-open{min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--spot)}
 .reader .picker-open img{width:clamp(28px,1.82em,43px);height:auto;transition:rotate .22s}
@@ -436,8 +434,6 @@ body:has(.reader[open]){overflow:hidden}
   .reader-lines input::placeholder{font-size:13px}
   .reader-clock .reader-unsure{padding-left:.3em;gap:.45em}
   .reader-clock{gap:0}
-  .reader-close{font-size:14px}
-  .reader-close img{width:2.6em}
   .reader[data-look=b] .reader-intro,.reader-hint{font-size:12px}
 }
 @media(min-width:741px) and (max-width:870px){

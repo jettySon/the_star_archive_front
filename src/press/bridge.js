@@ -13,8 +13,9 @@ function terminator({angle,light}) {
 // The existing reading pages return here after closing a report or editing the profile.
 function refreshCover(){ window.dispatchEvent(new Event('press:home')); }
 function selectEdition(n){
+  archiveOrigin=undefined;
   edition=idx(n,4);
-  if(location.hash || edition)history.replaceState(null,'','#'+editionIds[edition]);
+  if(location.hash || edition)history.replaceState(history.state,'','#'+editionIds[edition]);
   app.replaceChildren();
   syncLinks(edition);
   document.title='별도서관 · '+editions[edition].name;
@@ -40,7 +41,7 @@ function snapshot(){
 }
 $('user').innerHTML=icon(5)+'내 프로필';
 $('links').className='nav0';
-window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
+window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,backFromReading,returnToCover:()=>selectEdition(edition),enter:startEdition,historyList,readLetter,restoreProfile,profileNotice,requestReading,
   spreadRecord:at=>state.log.find(r=>r.spread?.at===at),
   signFor(date){const id=sign(date);return {id,label:zodiac[id]+'자리'}},
   readerTime:()=>state.readerTime||'',
@@ -105,3 +106,71 @@ window.press={snapshot,refreshUsage,editions,bookmarkIcon,asset,selectEdition,en
     return true;
   },
   sync:()=>selectEdition(editionFromLocation())};
+
+// The URL identifies a cover. Browser entries above it represent dismissible
+// screens only. Never serialize a profile, a question or a draw into history.
+function installNavigation(){
+  const session=performance.timeOrigin;
+  let depth=0,travelling=false;
+  const mark=()=>({press:session,depth});
+  history.replaceState(mark(),'');
+  history.scrollRestoration='manual';
+
+  function layers(){
+    const deck=document.querySelector('[data-deck="active"]');
+    const picking=page==='sky'&&deck&&!deck.querySelector('[data-committed="true"]');
+    const screens=page==='home'?0:archiveOrigin?2+Number(archiveOrigin.fromProfile):picking?2:1;
+    return screens+document.querySelectorAll('dialog[open],.rp-bar details[open]').length+
+      Number(!!document.querySelector('#modal[open] :is(#archive-back,#cancel-edit)'));
+  }
+  function reconcile(){
+    if(travelling)return;
+    const count=layers();
+    if(count<depth){
+      travelling=true;
+      history.go(count-depth);
+    }else while(depth<count){
+      depth++;
+      history.pushState(mark(),'');
+    }
+  }
+  function back(){
+    const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+    if(dialog){
+      const parent=dialog.querySelector('#archive-back,#cancel-edit');
+      if(parent)parent.click();
+      else if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+      return;
+    }
+    const menu=document.querySelector('.rp-bar details[open]');
+    if(menu){menu.open=false;menu.querySelector('summary').focus();return}
+    const previous=document.querySelector('[data-deck="active"] [data-previous]');
+    if(page==='sky'&&previous)previous.click();
+    else if(page!=='home')backFromReading();
+  }
+  window.addEventListener('popstate',event=>{
+    if(event.state?.press!==session){
+      depth=0;travelling=false;
+      history.replaceState(mark(),'');
+      return;
+    }
+    const retreat=!travelling&&event.state.depth<depth;
+    depth=event.state.depth;
+    travelling=false;
+    if(retreat)back();
+    // The in-page destination can be a different edition from the old entry.
+    if(location.hash||edition)history.replaceState(mark(),'','#'+editionIds[edition]);
+    setTimeout(reconcile,0);
+  });
+  // Subdialogs and the classic archive share a native dialog with React views.
+  const observer=new MutationObserver(reconcile);
+  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  observer.observe(document.getElementById('press-root'),{subtree:true,attributes:true,
+    attributeFilter:['open','data-deck','data-committed']});
+  observer.observe(box,{attributes:true,attributeFilter:['open'],childList:true});
+  window.addEventListener('press:render',reconcile);
+  window.addEventListener('hashchange',()=>{
+    if(location.hash!=='#'+editionIds[edition])window.dispatchEvent(new Event('press:route'));
+  });
+}
+installNavigation();

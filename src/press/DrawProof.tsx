@@ -256,7 +256,7 @@ export function SceneView({scene,asset,mini=false,back,home,tray,publish}:{publi
       {scene==='c'&&<ArchiveSky asset={asset}/>}
       <div className="dp-mast">
         {home?<button onClick={home} aria-label="별도서관 홈">{logo}</button>:logo}
-        {back?<button onClick={back}><Direction/>천문관</button>:<a href="?view=observatory"><Direction/>천문관</a>}
+        {back?<button data-previous onClick={back}><Direction/>천문관</button>:<a href="?view=observatory"><Direction/>천문관</a>}
       </div>
       <div className="dp-copy" aria-hidden={revealing}>
         <div className="dp-kicker">THE DRAW</div>

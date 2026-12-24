@@ -1,7 +1,7 @@
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {build} from 'esbuild';
+import {build,transform} from 'esbuild';
 
 const root=new URL('../src/press/',import.meta.url);
 const read=file=>readFile(new URL(file,root),'utf8');
@@ -11,7 +11,7 @@ async function bundle(file,globalName){
     define:{'process.env.NODE_ENV':'"production"'}});
   return result.outputFiles[0].text;
 }
-export async function buildPress({offline=true,gpt=false}={}){
+export async function buildPress({offline=true,gpt=false,versioned=false}={}){
   const mime={'.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
   const files=await readdir(new URL('assets/',root),{recursive:true});
   const assets={};
@@ -31,14 +31,16 @@ export async function buildPress({offline=true,gpt=false}={}){
   }
   const [template,sky,app,styles,scripts]=await Promise.all([
     read('../../index.html'),bundle('sky.ts','pressSky'),bundle('main.tsx'),
-    Promise.all(['interior.css','press.css','cover.css','editions.css','oracle.css'].map(read)),
+    Promise.all(['interior.css','press.css','cover.css','editions.css','oracle.css','controls.css'].map(read)),
     Promise.all(['interior.js','readings.js','bridge.js'].map(read))
   ]);
   const licenses=await Promise.all(['licenses.txt','assets/ArchiveSerif-LICENSE.txt','../../node_modules/three/LICENSE'].map(read));
   const css='/*\n'+licenses.join('\n')+'\n*/\n'+styles.join('\n');
+  // The classic scripts share globals with inline handlers. Preserve their names.
+  const classic=scripts.join('\n');
   const runtime=[sky,'const {lunarState}=pressSky;', 'const assets='+JSON.stringify(assets)+';const asset=name=>assets[name];',
     offline ? 'document.getElementById("press-styles").textContent='+JSON.stringify(css)+String.raw`.replace(/url\(assets\/([^)]+)\)/g,(_,key)=>'url('+asset(key)+')');` : '',
-    ...scripts].join('\n');
+    versioned?(await transform(classic,{minifyWhitespace:true,charset:'utf8',target:'es2022'})).code:classic].join('\n');
   if(/<\/script/i.test(runtime+app))throw Error('Unexpected script terminator');
   return template
     .replace('data-gpt="off"', !offline && gpt ? 'data-gpt="enabled"' : 'data-gpt="off"')

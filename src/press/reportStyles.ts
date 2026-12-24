@@ -24,10 +24,17 @@ export const reportStyles=String.raw`
 .sp-page .rp :is(summary,button):focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .rp-bar{margin-bottom:calc(-1 * var(--bar));position:sticky;top:0;z-index:5;height:var(--bar);font:400 clamp(15px,1.13vw,21px) var(--kr);color:var(--ink);background:var(--sheet);border-block:1px solid var(--rule)}
 .rp-bar:after{content:"";height:2px;width:var(--progress,0);position:absolute;background:var(--red);bottom:-1px}
-.rp-bar>div{width:94%;height:100%;display:grid;align-items:center;grid-template-columns:1fr auto auto;column-gap:1.7em;margin:auto;position:relative}
+.rp-bar>div{width:94%;height:100%;display:grid;align-items:center;grid-template-columns:auto 1fr auto auto;column-gap:1.7em;margin:auto;position:relative}
 .rp-home{min-height:44px;justify-self:start}
 .rp-home img{width:clamp(165px,15vw,300px);display:block}
+.rp-bar [data-action=back]{display:flex;align-items:center;gap:6px;justify-self:start;min-height:44px;white-space:nowrap}
 .rp-bar details{justify-self:end}
+.rp-bar details[open] summary :is(span,path):first-child,.rp-bar details:not([open]) summary :is(span:nth-child(2),path:last-child){display:none}
+@media(max-width:580px){
+  .rp-bar .rp-home{width:44px;display:flex;align-items:center;overflow:hidden}
+  .rp-bar .rp-home img{width:215px;flex:none;max-width:none}
+  .rp-bar [data-action=back]{font-size:14px}
+}
 .rp-bar summary,.rp .rp-return{display:flex;align-items:center;gap:12px;min-height:44px;font:inherit;letter-spacing:.035em;justify-self:start}
 .rp-index{position:absolute;right:0;top:100%;width:min(520px,100%);background:#f9f0dc;padding:24px 28px;max-height:calc(95svh - var(--bar));overflow:auto;
   border:1px solid var(--rule);box-shadow:0 14px 44px #3e231429;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
@@ -114,8 +121,7 @@ export const reportStyles=String.raw`
 .rp-tokens div+div{border-left:1px solid var(--rule)}
 .rp-tokens small{display:block;margin-bottom:.65em}
 .rp-tokens span{width:.85em;aspect-ratio:1;display:inline-block;border-radius:50%;margin-right:.55em}
-.rp-save{display:flex;gap:2em;justify-content:center;margin:1em 0 2em}
-.rp .rp-save button{border-block:1px solid var(--rule);padding:.62em 1.35em}
+.rp-save{margin:1em 0 2em}
 .rp-status{font:14px/1.65 var(--sans)}
 .rp-download{display:block;width:min(80%,295px);margin:24px auto}
 .rp-download img{width:100%;mix-blend-mode:normal;box-shadow:0 4px 18px #2318092e}
@@ -172,8 +178,6 @@ export const reportStyles=String.raw`
   .rp-copy h4+p{margin-top:24px}
   .rp .rp-pair{max-width:280px;margin:40px auto 16px}
   .rp-tokens{font-size:14px}
-  .rp-save{gap:14px;font-size:15px}
-  .rp .rp-save button{padding:.65em .5em}
 }
 @media(max-width:390px){
   .rp-bar img{width:32vw}

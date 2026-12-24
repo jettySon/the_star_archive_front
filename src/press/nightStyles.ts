@@ -8,9 +8,9 @@ export const nightStyles=String.raw`
 .night-subject{display:flex;position:absolute;left:50%;translate:-50% 0;align-items:center;gap:1.1em;letter-spacing:.06em;font:400 1.05em var(--kr)}
 .night-subject:before,.night-subject:after{content:"";height:1px;width:3em;background:linear-gradient(90deg,transparent,#b28c58)}
 .night-subject:after{rotate:180deg}
-.rp-bar[data-night=true] :is(.rp-return,summary){text-shadow:0 1px 5px #000}
+.rp-bar[data-night=true] :is(.rp-return,summary,[data-action=back]){text-shadow:0 1px 5px #000}
 .rp-bar[data-night=true] :is(.rp-return svg,summary svg){color:#eac385}
-.sp-page .rp-bar[data-night=true] :is(.rp-return,summary):hover{color:#ffd78d}
+.sp-page .rp-bar[data-night=true] :is(.rp-return,summary,[data-action=back]):hover{color:#ffd78d}
 .rp-index{color:var(--ink)}
 .rp .night-cover{
   --nx:0;--ny:0;--appear:1;--brass:#e3b675;
@@ -79,7 +79,7 @@ export const nightStyles=String.raw`
 .sp-page[data-travel] .sp-slot[data-center=true] .sp-tile{opacity:0}
 .sp-page[data-travel] .sp-leaf{opacity:var(--surround)}
 .sp-page[data-travel] .rp-bar[data-night=true]:not(:focus-within){opacity:var(--visibility,0);pointer-events:none}
-.rp-bar :is(.rp-return,summary){scroll-margin-block-end:calc(100dvh - var(--bar))}
+.rp-bar :is(.rp-return,summary,[data-action=back]){scroll-margin-block-end:calc(100dvh - var(--bar))}
 .sp-page[data-travel] .rp-bar[data-night=true]:not(:focus-within),.sp-page[data-travel] .night-seat{transition:none}
 .sp-page[data-travel] .night-down{opacity:0}
 .sp-page:not([data-travel]) .night-cover:not([data-landing]) .night-down{transition:opacity .5s}

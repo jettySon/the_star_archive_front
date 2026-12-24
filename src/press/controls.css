@@ -1,0 +1,66 @@
+/* Shared paper controls for the four editions. */
+.letter-nav{max-width:900px;margin:-12px auto 6px;text-align:left}
+.letter-nav button,.day-paper .day-head [data-action=back]{
+  display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 8px;font:600 15px var(--ko)
+}
+.letter-nav button:hover{color:var(--accent);opacity:1}
+.pages>.report-actions{max-width:900px;margin:24px auto 0;padding-inline:12px}
+.day-end,.rp-letter{container-type:inline-size}
+.report-actions{
+  display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
+  --edge:#906f4f;--label:#412b19;--solid:#772d1b
+}
+.report-actions button[data-action]{
+  display:inline-flex;gap:8px;justify-content:center;align-items:center;
+  min-height:48px;padding:10px 18px;border:1px solid var(--edge);border-radius:5px;
+  color:var(--label);background:#fff8ea99;font:600 15px/1.4 var(--ko);letter-spacing:-.025em;white-space:nowrap
+}
+.report-actions button[data-action]:last-child{
+  color:#fff8e7;background:var(--solid);border-color:var(--solid);
+  box-shadow:inset 0 0 0 3px var(--solid),inset 0 0 0 4px #ffe1af66
+}
+.report-actions button[data-action]:enabled:hover{color:#642311;background:#f4dfbf;border-color:currentColor;opacity:1}
+.report-actions button[data-action]:last-child:enabled:hover{color:white;background:#582012;box-shadow:none}
+.report-actions button[data-action]:disabled{opacity:.56;cursor:wait}
+.report-actions button[data-action]:focus-visible,.letter-nav button:focus-visible{
+  outline:2px solid #912a13;outline-offset:3px
+}
+[data-action=back]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12H3m8-8-8 8 8 8'/%3E%3C/svg%3E")}
+[data-action=cover]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 17H6a2 2 0 0 0 0 4h13V3H6a2 2 0 0 0-2 2v14M8 3v14m3-10h5'/%3E%3C/svg%3E")}
+[data-action=records]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M5 3h14v18l-7-5-7 5zM8 7h8'/%3E%3C/svg%3E")}
+[data-action=print]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM17 11h2'/%3E%3C/svg%3E")}
+[data-action=save]{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'/%3E%3C/svg%3E")}
+.report-actions button:before,button[data-action=back]:before{
+  content:'';width:19px;height:19px;flex:none;background:currentColor;
+  -webkit-mask:var(--glyph) center/contain no-repeat;mask:var(--glyph) center/contain no-repeat
+}
+@container (max-width:600px){
+  .report-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .report-actions button[data-action]{padding:9px 4px;gap:5px;font-size:14px}
+}
+@media(max-width:540px){
+  .pages>.report-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+  .pages>.report-actions button{padding-inline:6px}
+  .pages #printReport{grid-column:1/-1}
+  .day-paper .day-head [data-action=back]{gap:4px;padding:0;font-size:14px}
+  .day-head [data-action=back]:before{width:16px}
+}
+dialog button.press-close{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;
+  padding:0;border-radius:24px;color:inherit;font:600 15px var(--ko)
+}
+.press-close i{
+  display:grid;place-items:center;width:34px;height:34px;border:1px solid currentColor;
+  border-radius:50%;background:color-mix(in srgb,currentColor 5%,transparent)
+}
+.press-close i:before,.press-close i:after{
+  content:'';grid-area:1/1;width:16px;height:1.7px;border-radius:2px;background:currentColor;transform:rotate(45deg)
+}
+.press-close i:after{transform:rotate(-45deg)}
+#modal:has(.profile-card,.reading-archive,.pause-slot) .press-close i{background:#091b1dde;border-color:#ffe1a8ab}
+dialog button.press-close:enabled:hover{opacity:1}
+dialog button.press-close:enabled:hover i{box-shadow:0 0 0 1px currentColor}
+dialog button.press-close:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+@media print{
+  .letter-nav,.report-actions{display:none!important}
+}

@@ -63,6 +63,7 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
         <img className="night-logo" src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/>
         <img className="rp-brand" src={asset('press/observatory-wide.svg')} alt="My Star Archive"/>
       </button>
+      <button data-action="back" onClick={window.press.backFromReading}>뒤로</button>
       <div className="night-subject">{current?items[current][1]:subject}</div>
       <button className="rp-return" onClick={()=>{close();onReturn(settledCard.current)}}><svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 23V2M1 10Q6 7 7 1Q8 7 13 10"/></svg>카드 배열</button>
       <details ref={menu}
@@ -72,7 +73,7 @@ function ChapterBar({items,onReturn,home,asset,edition,subject}:{
         }}
         onKeyDown={e=>{if(e.key==='Escape'){close();menu.current?.querySelector('summary')?.focus()}}}
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close()}}>
-        <summary>목차 <svg width="19" height="14" viewBox="0 0 19 14" stroke="currentColor" aria-hidden><path d="M0 2H19M0 7H19M0 12H14"/></svg></summary>
+        <summary><span>목차</span><span>닫기</span><svg width="19" height="14" viewBox="0 0 19 14" stroke="currentColor" aria-hidden><path d="M0 2H19M0 7H19M0 12H14"/><path d="M3 1L15 13M15 1L3 13"/></svg></summary>
         <div className="rp-index">
           <div className="rp-cap">{edition}</div>
           {items.map(([id,label],i)=><button key={id} aria-current={current===i?'location':undefined}
@@ -238,7 +239,12 @@ export function ReadingReport({at,chart,example=false,preview:isPreview=false,ki
         <h3>{reader?reader+' 님에게':'당신에게'} 남기는 편지<i/></h3>
         <p>{generated.letter}</p>
         <img src={asset('press/quill.webp')} alt=""/>
-        <div className="rp-save"><button onClick={()=>window.print()}>전체 인쇄 · PDF</button><button onClick={download}>표지 이미지 저장</button></div>
+        <div className="rp-save report-actions" role="group" aria-label="운세 결과 메뉴">
+          <button data-action="cover" onClick={window.press.returnToCover}>표지로</button>
+          <button data-action="records" onClick={window.press.historyList} aria-haspopup="dialog">읽은 기록</button>
+          <button data-action="print" onClick={()=>window.print()}>인쇄 · PDF</button>
+          <button data-action="save" onClick={download}>표지 저장</button>
+        </div>
         <div className="rp-status" role="status">{message}</div>
         {preview&&<a href={preview} download={filename} className="rp-download">
           <img src={preview} alt="만든 표지 PNG 다시 저장"/>

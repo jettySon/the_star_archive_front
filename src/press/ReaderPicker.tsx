@@ -26,7 +26,7 @@ export function ReaderPicker({kind,value,today,onSelect,onDismiss}:Options){
   },[kind,today,value,onSelect]);
   return <dialog className="natal-picker" aria-label={label} ref={ref}
     onCancel={e=>{e.preventDefault();e.stopPropagation();onDismiss()}}>
-    <div className="picker-caption">{label}<button type="button" onClick={onDismiss} aria-label="선택창 닫기">×</button></div>
+    <div className="picker-caption">{label}<button type="button" onClick={onDismiss} className="press-close" aria-label="선택창 닫기"><i aria-hidden="true"/></button></div>
     <div ref={panel}/>
   </dialog>;
 }

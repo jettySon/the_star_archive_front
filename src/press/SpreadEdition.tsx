@@ -170,7 +170,7 @@ export function SpreadEdition(props:Props){
     setDeck(shuffleDeck(cards.length));setSerial(s=>s+1);
   }
   const intro=oracle?['send','letter']:annual?['cycle','orbit']:['compose','constellation'];
-  return <main ref={page} className="dp-proof dp-edition sp-page" data-kind={kind} data-open={open} data-full={full} data-expanded={ready} data-playing={playing}
+  return <main ref={page} className="dp-proof dp-edition sp-page" data-kind={kind} data-committed={arranged&&!oracle} data-open={open} data-full={full} data-expanded={ready} data-playing={playing}
     aria-label={title+' 카드 배열'} style={{
       '--dp-atlas':'url("'+asset('press/draw-atlas.webp')+'")','--dp-grain':'url("'+asset('grain.svg')+'")',
       '--dp-back':'url("'+asset('back.jpg')+'")'
@@ -191,7 +191,7 @@ export function SpreadEdition(props:Props){
         <button aria-label="별도서관 홈" onClick={home}><img src={asset('press/observatory-wide-light.svg')} alt="My Star Archive"/></button>
         <div>{title}{annual&&(arranged?<span>{year}년</span>:<select value={year} aria-label="운세 연도" onChange={e=>setYear(Number(e.target.value))}>
           {[currentYear,currentYear+1].map(y=><option key={y} value={y} disabled={usedYears.includes(y)}>{y}년{usedYears.includes(y)?' · 열람함':''}</option>)}</select>)}</div>
-        <button onClick={back}><PlateArrow/>{oracle?props.backLabel:'천문관'}</button>
+        <button data-previous onClick={arranged&&!oracle?window.press.backFromReading:back}><PlateArrow/>{oracle?props.backLabel:arranged?'뒤로':'천문관'}</button>
       </div>
       {oracle&&arranged?<OracleReveal labels={labels} picks={slots as number[]} reversed={reversed} plate={plate}
         source={sourceCards.current} read={()=>enterReading(()=>{

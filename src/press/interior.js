@@ -41,7 +41,7 @@ function sign(d){let [,m,n]=d.split('-').map(Number);return (m-1+(n>=[20,19,21,2
 function dialog(content,labelledBy){
  if(labelledBy)box.setAttribute('aria-labelledby',labelledBy);
  else box.removeAttribute('aria-labelledby');
- box.innerHTML='<button class="close" aria-label="닫기" onclick="box.close()">' +svg(32,32,path("M6 6L26 26M26 6L6 26"))+'</button>'+content;
+ box.innerHTML='<button class="close press-close" aria-label="닫기" onclick="box.close()"><i aria-hidden="true"></i></button>'+content;
  box.scrollTop=0;
  if(!box.open)box.showModal();
  else box.querySelector('.close').focus();

@@ -131,7 +131,7 @@ export function ReaderProof({api,edition='오늘의 운세',design,name,date,tod
         {compare?<div className="reader-choices" role="group" aria-label="나의 하늘 시안 비교">
           {designs.map(([id,ko])=><button key={id} aria-pressed={id===layout} onClick={()=>setLayout(id)}>
             <i>{id.toUpperCase()}</i> {ko}</button>)}
-        </div>:<button className="reader-close" onClick={onBack}><img src={api.asset('arrow.svg')} alt=""/>표지로</button>}
+        </div>:<button className="press-close" onClick={onBack}>닫기<i aria-hidden="true"/></button>}
       </div>
       <div className="reader-stage">
         <div className="reader-print">

@@ -129,7 +129,7 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
       <button onClick={home} aria-label="별도서관 홈"><img src={asset('press/observatory-wide.svg')} alt="My Star Archive"/></button>
       <h1 lang="en" aria-label="The Daily"><DailyMark/></h1>
       <div>{previewLoading&&<button onClick={()=>setStatus('loading')}>다시 보기</button>}{!record.example&&<button aria-label="읽은 기록" onClick={window.press.historyList}><span>읽은 기록</span>
-        <svg viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor"><path d="M4 2H20V25L12 20L4 25Z"/><path d="M12 6L13 10L17 11L13 12L12 16L11 12L7 11L11 10Z" fill="currentColor"/></svg></button>}{!previewLoading&&<button onClick={home}>표지로 <PlateArrow/></button>}</div>
+        <svg viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor"><path d="M4 2H20V25L12 20L4 25Z"/><path d="M12 6L13 10L17 11L13 12L12 16L11 12L7 11L11 10Z" fill="currentColor"/></svg></button>}{!previewLoading&&<button data-action="back" onClick={window.press.backFromReading}>뒤로</button>}</div>
     </div>
     <div className="day-date"><time dateTime={record.day}>{record.day.replaceAll('-',' . ')}<span>　{weekday}</span></time>
       <span>오늘의 운세</span>
@@ -178,8 +178,12 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
     </div>
     {copy&&<div className="day-end">
       <span>별도서관 운세 해석 시스템　·　천체 위치는 근삿값이에요.</span>
-      <button disabled={pending} onClick={()=>window.print()}>인쇄 · PDF</button>
-      <button disabled={pending||saving} onClick={()=>prepare(format)} aria-haspopup="dialog">{saving?'판본 준비 중':'이미지 저장'} <PlateArrow/></button>
+      <div className="report-actions" role="group" aria-label="오늘의 운세 결과 메뉴">
+        <button data-action="cover" onClick={home}>표지로</button>
+        <button data-action="records" onClick={window.press.historyList} aria-haspopup="dialog">읽은 기록</button>
+        <button data-action="print" disabled={pending} onClick={()=>window.print()}>인쇄 · PDF</button>
+        <button data-action="save" disabled={pending||saving} onClick={()=>prepare(format)} aria-haspopup="dialog">{saving?'준비 중':'이미지 저장'}</button>
+      </div>
     </div>}
     {failed&&<p className="day-error" role="alert">이미지를 만들지 못했어요. 인쇄 메뉴에서 PDF로 저장할 수 있어요.</p>}
     <dialog className="day-export" ref={modal} aria-label="오늘의 운세 이미지 저장" onCancel={e=>{if(saving)e.preventDefault()}} onClose={()=>setPreview('')}>
@@ -191,7 +195,7 @@ export function DailyEdition({record,chart,art,shadow,load,home,previewLoading}:
       </div>
       {preview&&<img src={preview} alt="오늘의 운세 소장용 포스터"/>}
       {failed&&<p role="alert">이미지를 준비하지 못했어요.</p>}
-      <div><button disabled={saving} onClick={()=>modal.current?.close()}>닫기</button><a href={saving?undefined:preview} download={filename}>{saving?'준비 중':'PNG 저장'} <PlateArrow/></a></div>
+      <div><button className="press-close" disabled={saving} onClick={()=>modal.current?.close()}><i aria-hidden="true"/>닫기</button><a href={saving?undefined:preview} download={filename}>{saving?'준비 중':'PNG 저장'} <PlateArrow/></a></div>
     </dialog>
   </main>;
 }

@@ -110,7 +110,7 @@ export function Observatory({asset,date,time,home,back,cards,count=1}:Props){
       </button>
     </div>
     <dialog ref={guide} className="obs-guide" aria-label="관측 안내">
-      <button onClick={()=>guide.current?.close()} aria-label="관측 안내 닫기">×</button>
+      <button onClick={()=>guide.current?.close()} className="press-close" aria-label="관측 안내 닫기"><i aria-hidden="true"/></button>
       <h2>관측 안내</h2>
       <section>
         <h3>천구를 돌려 보는 법</h3>

@@ -114,8 +114,7 @@ body.result{background:#f6eddc}
 .day-advice>p{font-size:clamp(24px,2.35vw,38px);letter-spacing:-.06em;line-height:1.62;text-wrap:balance;font-weight:700}
 .day-end{display:flex;gap:26px;align-items:center;border-top:3px double;padding:22px 0 38px}
 .day-end span{margin-right:auto;font-size:14px}
-.day-end button:last-child,.day-export a{background:var(--rust);color:#fff4dc;padding:13px 24px;border:1px solid;outline:1px solid var(--rust)}
-.day-end button:last-child:hover{background:#762612}
+.day-export a{background:var(--rust);color:#fff4dc;padding:13px 24px;border:1px solid;outline:1px solid var(--rust)}
 .day-export{background:#f9f1df;color:var(--ink);padding:0 14px;border:1px solid;box-sizing:border-box;width:min(94vw,clamp(355px,54.4svh + 30px,662px));max-height:96svh}
 .day-export::backdrop{background:#110f0cba}
 .day-export img{display:block;max-width:100%;max-height:min(68svh,790px,max(160px,96svh - 138px));height:auto;width:auto;object-fit:contain;margin:auto}
@@ -161,7 +160,7 @@ body.result{background:#f6eddc}
  .day-head>div{gap:0;font-size:13px}
  .day-head>div button:first-child span{display:none}
  .day-head>div button:first-child svg{display:block;width:18px}
- .day-head>div button:first-child{width:34px}
+ .day-head>div button:first-child{width:44px}
  .day-head>div button:only-child{width:auto}
  .day-head>div button:only-child svg{display:none}
  .day-head>div{white-space:nowrap}
@@ -196,10 +195,9 @@ body.result{background:#f6eddc}
  .day-advice img{width:80px}
  .day-end{justify-content:center;flex-wrap:wrap;gap:18px;font-size:15px}
  .day-end span{width:100%;text-align:center}
- .day-end button:last-child{padding:9px 15px}
 }
 @media(max-width:399px){.day-date time span{display:none}}
-@media(max-width:360px){.day-label{font-size:12px;gap:6px;letter-spacing:0}.day-label i{width:16px}.day-date{font-size:11px}.day-end button svg{width:26px}}
+@media(max-width:360px){.day-label{font-size:12px;gap:6px;letter-spacing:0}.day-label i{width:16px}.day-date{font-size:11px}}
 @media(prefers-reduced-motion:no-preference){
  .day-paper:not([data-revealed=true]) .day-face{animation:day-settle .84s cubic-bezier(.2,.67,.18,1)}
  .day-sweep .day-fill{animation:day-fill 1.08s cubic-bezier(.2,.7,.25,1) var(--lag,0s) both}

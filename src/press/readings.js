@@ -197,10 +197,31 @@ function renderArchive(preserve=false){
   list.scrollTop=scroll;
   if(focused)(list.querySelector('[data-at="'+focused+'"]')??filters.querySelector('[aria-pressed=true]')).focus({preventScroll:true});
 }
+// Only keep the list position for this reading, in memory.
+let archiveOrigin;
+function backFromReading(){
+  const origin=archiveOrigin;
+  selectEdition(origin?.edition??edition);
+  if(!origin){
+    requestAnimationFrame(()=>$('admit')?.focus({preventScroll:true}));
+    return;
+  }
+  if(origin.fromProfile)profile();
+  historyList();
+  box.querySelector('.archive-filters [data-kind="'+origin.kind+'"]').click();
+  const list=$('archive-list');
+  list.scrollTop=origin.scroll;
+  list.querySelector('[data-at="'+origin.at+'"]')?.focus({preventScroll:true});
+}
 function openRecord(record){
+  const origin=box.open&&$('archive-list')?{
+    edition,fromProfile:!!$('archive-back'),scroll:$('archive-list').scrollTop,at:recordTime(record),
+    kind:box.querySelector('.archive-filters [aria-pressed=true]').dataset.kind
+  }:undefined;
   box.close();
   entry=record;
   selectEdition(entry.kind||0);
+  archiveOrigin=origin;
   if(entry.spread){
     show('sky',{...entry.spread,reader:entry.name,birth:entry.date,time:entry.time||''});
   }else if(entry.kind)renderReading(entry); else show('result');
@@ -237,7 +258,7 @@ function waitingLetter(r){
     <img class="reading-shore" src="${asset('press/night-shore.webp')}" alt="">
     <div class="day-head">
       <button data-home aria-label="별도서관 홈"><img src="${asset('press/observatory-wide-light.svg')}" alt="My Star Archive"></button>
-      <button data-back>표지로 ${arrow(0)}</button>
+      <button data-back data-action="back">뒤로</button>
     </div>
     <div class="press-wait" role="status" aria-live="polite">
       <div class="letter-scene" aria-hidden="true">
@@ -314,12 +335,19 @@ function letterText(r,question,gpt){
 function renderReading(r,question=''){
   const request={spread:'ORACLE',chart:window.press.readingChart(r.date,r.time,r.at),question,
     cards:r.draw.map((id,i)=>({id:window.press.deck[id].id,reversed:r.reversed[i]}))};
-  printPage('<div class="report kind3" id="letter-copy"></div><button class="plain" id="returnEdition">표지로</button><button id="records" class="plain">읽은 기록</button><button class="inkButton" id="printReport">인쇄 · PDF</button>');
+  printPage(`<div class="letter-nav"><button data-action="back">뒤로</button></div>
+    <div class="report kind3" id="letter-copy"></div>
+    <div class="report-actions" role="group" aria-label="고민상담 결과 메뉴">
+      <button data-action="cover" id="returnEdition">표지로</button>
+      <button data-action="records" id="records" aria-haspopup="dialog">읽은 기록</button>
+      <button data-action="print" id="printReport">인쇄 · PDF</button>
+    </div>`);
+  app.querySelector('[data-action="back"]').onclick=backFromReading;
   const target=$('letter-copy');
   target.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    if(button.hasAttribute('data-back'))selectEdition(3);
+    if(button.hasAttribute('data-back'))backFromReading();
     if(button.hasAttribute('data-home'))selectEdition(0);
     if(button.dataset.card!==undefined){
       const chapter=$(button.getAttribute('aria-controls'));
