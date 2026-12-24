@@ -863,6 +863,11 @@ test('nested archives retain the original report, filter and forward path withou
   find('#modal .close').click();
   await wait('body.edition:not(:has(dialog[open])) .letter-heading');
   assert.equal(find('.letter-heading').textContent,first);
+  await delay(40);
+  w.history.forward();
+  await wait('#modal[open] '+filter(0)+'[aria-pressed=true]');
+  w.history.forward();
+  await wait('.day-paper');
   assert.equal(calls.length,0);
 });
 

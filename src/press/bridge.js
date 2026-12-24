@@ -155,10 +155,13 @@ function installNavigation(){
     else if(target.reader)window.dispatchEvent(new Event('press:reader'));
     else if(target.control)document.querySelector(target.control)?.click();
   }
+  function layers(){
+    return readingDepth()+document.querySelectorAll('dialog[open],.rp-bar details[open]').length+
+      Number(!!document.querySelector('#modal[open] :is(#archive-back,#cancel-edit)'));
+  }
   function reconcile(){
     if(travelling)return;
-    const count=readingDepth()+document.querySelectorAll('dialog[open],.rp-bar details[open]').length+
-      Number(!!document.querySelector('#modal[open] :is(#archive-back,#cancel-edit)'));
+    const count=layers();
     if(count<depth){
       travelling=true;
       history.go(count-depth);
@@ -173,7 +176,9 @@ function installNavigation(){
   }
   // Save the final scroll position before a click can replace the old view.
   document.addEventListener('click',()=>{
-    if(depth&&!travelling)trail[depth]=destination();
+    // Restoring an archive clicks its filter before the browser has finished
+    // moving. That synthetic click belongs to the destination, not the report.
+    if(depth&&!travelling&&depth===layers())trail[depth]=destination();
   },true);
   function back(){
     const dialog=topDialog();
